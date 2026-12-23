@@ -10,9 +10,8 @@ It is separate from the file bot in the main folder: it doesn't use its code, da
 |---|---|
 | `BOT_TOKEN` | A **new** bot from [@BotFather](https://t.me/BotFather). Never use the token of a bot that is already running, because setup would disconnect that bot. |
 | `TMDB_TOKEN` | A free key from [TMDB](https://www.themoviedb.org/settings/api) |
-| `SETUP_KEY` | A long password you make up, letters and numbers only |
 
-Add these as secrets in the Worker's settings on Cloudflare, never in the code. Then open `https://<worker address>/setup?key=<SETUP_KEY>` once.
+Add these as secrets in the Worker's settings on Cloudflare, never in the code. Then open `https://<worker address>/setup` once.
 
 ## Commands
 

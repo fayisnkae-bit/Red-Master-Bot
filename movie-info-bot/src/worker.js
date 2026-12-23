@@ -25,17 +25,13 @@ const ABOUT =
 
 export default {
   async fetch(request, env) {
-    if (!env.BOT_TOKEN || !env.SETUP_KEY || !env.TMDB_TOKEN) {
-      return new Response("Add BOT_TOKEN, SETUP_KEY and TMDB_TOKEN in the Worker's settings first.", { status: 500 });
+    if (!env.BOT_TOKEN || !env.TMDB_TOKEN) {
+      return new Response("Add BOT_TOKEN and TMDB_TOKEN in the Worker's settings first.", { status: 500 });
     }
     const url = new URL(request.url);
 
-    if (request.method === "GET" && url.pathname === "/setup") {
-      if (url.searchParams.get("key") !== env.SETUP_KEY) {
-        return new Response("Wrong setup key.", { status: 403 });
-      }
-      return setup(url.origin, env);
-    }
+    // Needs no password: it can only connect the bot to this same Worker.
+    if (request.method === "GET" && url.pathname === "/setup") return setup(url.origin, env);
 
     if (request.method === "POST" && url.pathname === "/webhook") {
       // Only Telegram knows this value, so nobody else can send fake messages.
@@ -295,7 +291,7 @@ async function tmdb(env, path, params = {}) {
 }
 
 async function webhookSecret(env) {
-  const bytes = new TextEncoder().encode(`${env.SETUP_KEY}:${env.BOT_TOKEN}`);
+  const bytes = new TextEncoder().encode(`webhook:${env.BOT_TOKEN}`);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

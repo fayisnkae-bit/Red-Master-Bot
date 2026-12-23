@@ -2,5 +2,6 @@
   "name": "movie-info-bot",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  "preview_urls": false,
   "observability": { "enabled": true }
 }

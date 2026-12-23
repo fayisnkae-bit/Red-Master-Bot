@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { movieCaption, splitYear } from "../src/worker.js";
 
-const env = { BOT_TOKEN: "1:test", SETUP_KEY: "key", TMDB_TOKEN: "short" };
+const env = { BOT_TOKEN: "1:test", TMDB_TOKEN: "short" };
 const MOVIE = {
   id: 7, title: "Tom & <Jerry>", release_date: "2013-12-19", vote_average: 8.25, vote_count: 10, runtime: 160,
   genres: [{ name: "Drama" }], overview: "&".repeat(2000), poster_path: "/p.jpg",
@@ -31,7 +31,7 @@ function mock({ search = [MOVIE, { id: 8, title: "Other" }], tmdbStatus = 200, p
 
 async function connect() {
   const calls = mock();
-  const response = await worker.fetch(new Request("https://w.dev/setup?key=key"), env);
+  const response = await worker.fetch(new Request("https://w.dev/setup"), env);
   assert.equal(response.status, 200);
   return calls.sent.find((call) => call.method === "setWebhook").secret_token;
 }
@@ -43,9 +43,9 @@ async function send(update, secret) {
 }
 const say = (text, type = "private") => ({ message: { text, chat: { id: 5, type }, from: { id: 1 } } });
 
-test("setup and webhook refuse wrong keys", async () => {
+test("missing keys and fake webhook calls are refused", async () => {
   mock();
-  assert.equal((await worker.fetch(new Request("https://w.dev/setup?key=no"), env)).status, 403);
+  assert.equal((await worker.fetch(new Request("https://w.dev/setup"), { BOT_TOKEN: "x" })).status, 500);
   assert.equal((await send(say("x"), "no")).status, 403);
 });
 
