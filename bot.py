@@ -1,3 +1,5 @@
+import asyncio
+from os import environ
 import logging
 import logging.config
 
@@ -18,9 +20,21 @@ from pyrogram import types
 from Script import script 
 from datetime import date, datetime 
 import pytz
-from aiohttp import web
+from aiohttp import ClientSession, ClientTimeout, web
 from plugins import web_server
 from sample_info import tempDict
+
+
+async def keep_awake(url, interval=300):
+    """Visit our own public page, since Render's free plan sleeps after 15 minutes without a visit."""
+    async with ClientSession(timeout=ClientTimeout(total=60)) as session:
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                async with session.get(url) as response:
+                    logging.info(f"Keep awake visit: {response.status}")
+            except Exception as e:
+                logging.warning(f"Keep awake visit failed: {e!r}")
 
 
 class Bot(Client):
@@ -75,6 +89,9 @@ class Bot(Client):
         await app.setup()
         bind_address = "0.0.0.0"
         await web.TCPSite(app, bind_address, PORT).start()
+        url = environ.get("RENDER_EXTERNAL_URL")
+        if url:
+            self.keep_awake_task = asyncio.create_task(keep_awake(url))
 
     async def find_username(self):
         """Bots with more than one username have them in a list that get_me() ignores."""
