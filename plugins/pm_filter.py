@@ -39,6 +39,12 @@ logger.setLevel(logging.ERROR)
 BUTTONS = {}
 SPELL_CHECK = {}
 
+def file_action(chat, settings, ident, file_id):
+    """What a file button does. In groups it opens the bot straight away, unless the group uses Auto Send."""
+    if chat.type != enums.ChatType.PRIVATE and settings.get('botpm', True):
+        return {"url": f"https://t.me/{temp.U_NAME}?start={ident}_{file_id}"}
+    return {"callback_data": f"{ident}#{file_id}"}
+
 async def open_file(client, query, ident, file_id):
     """Deliver a tapped file: directly in private chat, through the bot's start link in groups."""
     payload = f"{ident}_{file_id}"
@@ -157,7 +163,7 @@ async def next_page(bot, query):
         btn = [
             [
                 InlineKeyboardButton(
-                    text=f"[{get_size(file.file_size)}] {file.file_name}", callback_data=f'{pre}#{file.file_id}'
+                    text=f"[{get_size(file.file_size)}] {file.file_name}", **file_action(query.message.chat, settings, pre, file.file_id)
                 ),
             ]
             for file in files
@@ -166,11 +172,11 @@ async def next_page(bot, query):
         btn = [
             [
                 InlineKeyboardButton(
-                    text=f"{file.file_name}", callback_data=f'{pre}#{file.file_id}'
+                    text=f"{file.file_name}", **file_action(query.message.chat, settings, pre, file.file_id)
                 ),
                 InlineKeyboardButton(
                     text=f"{get_size(file.file_size)}",
-                    callback_data=f'{pre}#{file.file_id}',
+                    **file_action(query.message.chat, settings, pre, file.file_id),
                 ),
             ]
             for file in files
@@ -329,7 +335,7 @@ async def language_check(bot, query):
             btn = [
                 [
                     InlineKeyboardButton(
-                        text=f"[{get_size(file.file_size)}] {file.file_name}", callback_data=f'{pre}#{file.file_id}'
+                        text=f"[{get_size(file.file_size)}] {file.file_name}", **file_action(query.message.chat, settings, pre, file.file_id)
                     ),
                 ]
                 for file in files
@@ -339,11 +345,11 @@ async def language_check(bot, query):
                 [
                     InlineKeyboardButton(
                         text=f"{file.file_name}",
-                        callback_data=f'{pre}#{file.file_id}',
+                        **file_action(query.message.chat, settings, pre, file.file_id),
                     ),
                     InlineKeyboardButton(
                         text=f"{get_size(file.file_size)}",
-                        callback_data=f'{pre}#{file.file_id}',
+                        **file_action(query.message.chat, settings, pre, file.file_id),
                     ),
                 ]
                 for file in files
@@ -1616,7 +1622,7 @@ async def auto_filter(client, msg, spoll=False):
         btn = [
             [
                 InlineKeyboardButton(
-                    text=f"[{get_size(file.file_size)}] {file.file_name}", callback_data=f'{pre}#{file.file_id}'
+                    text=f"[{get_size(file.file_size)}] {file.file_name}", **file_action(message.chat, settings, pre, file.file_id)
                 ),
             ]
             for file in files
@@ -1626,11 +1632,11 @@ async def auto_filter(client, msg, spoll=False):
             [
                 InlineKeyboardButton(
                     text=f"{file.file_name}",
-                    callback_data=f'{pre}#{file.file_id}',
+                    **file_action(message.chat, settings, pre, file.file_id),
                 ),
                 InlineKeyboardButton(
                     text=f"{get_size(file.file_size)}",
-                    callback_data=f'{pre}#{file.file_id}',
+                    **file_action(message.chat, settings, pre, file.file_id),
                 ),
             ]
             for file in files
