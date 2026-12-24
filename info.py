@@ -11,9 +11,15 @@ def is_enabled(value, default):
     else:
         return default
 
+# Settings with no safe default
+REQUIRED = ('API_ID', 'API_HASH', 'BOT_TOKEN', 'ADMINS', 'CHANNELS', 'LOG_CHANNEL', 'DATABASE_URI', 'SECONDDB_URI')
+missing = [name for name in REQUIRED if not environ.get(name, '').strip()]
+if missing:
+    raise SystemExit("Missing settings: " + ", ".join(missing) + ". Add them to your hosting settings. See .env.example.")
+
 # Bot information
 SESSION = environ.get('SESSION', 'Media_search')
-API_ID = 14068901
+API_ID = int(environ['API_ID'])
 API_HASH = environ['API_HASH']
 BOT_TOKEN = environ['BOT_TOKEN']
 
@@ -27,8 +33,8 @@ MELCOW_VID = environ.get("MELCOW_VID", "https://telegra.ph/file/f9e564be87410bfb
 SPELL_IMG = environ.get("SPELL_IMG", "https://telegra.ph/file/33f5189a17148ab003c13.jpg")
 
 # Admins, Channels & Users
-ADMINS = [int(admin) if id_pattern.search(admin) else admin for admin in environ.get('ADMINS', '1467633834 1454231644 5050588448').split()]
-CHANNELS = [int(ch) if id_pattern.search(ch) else ch for ch in environ.get('CHANNELS', '-1001535159316').split()]
+ADMINS = [int(admin) if id_pattern.search(admin) else admin for admin in environ['ADMINS'].split()]
+CHANNELS = [int(ch) if id_pattern.search(ch) else ch for ch in environ['CHANNELS'].split()]
 auth_users = [int(user) if id_pattern.search(user) else user for user in environ.get('AUTH_USERS', '').split()]
 AUTH_USERS = (auth_users + ADMINS) if auth_users else []
 auth_channel = environ.get('AUTH_CHANNEL')
@@ -42,13 +48,16 @@ SUPPORT_CHAT_ID = int(support_chat_id) if support_chat_id and id_pattern.search(
 NO_RESULTS_MSG = is_enabled((environ.get("NO_RESULTS_MSG", 'False')), False)
 
 # Request To Join Added @COLD_ONEZ
-REQ_CHANNEL = environ.get('REQ_CHANNEL', "-1006062430700")
+REQ_CHANNEL = environ.get('REQ_CHANNEL', '')
 REQ_CHANNEL = int(REQ_CHANNEL) if REQ_CHANNEL and id_pattern.search(REQ_CHANNEL) else False
-JOIN_REQS_DB = environ.get('DATABASE_URI', "mongodb+srv://shaijata0541:shaijata0541@cluster0.ywb0u.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0")
+JOIN_REQS_DB = environ['DATABASE_URI'].strip()
 
 # MongoDB information
-SECONDDB_URI = environ.get('SECONDDB_URI', "mongodb+srv://ayshamasterbot:ayshamasterbot@cluster0.wjpa2eg.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0")
-DATABASE_URI = environ.get('DATABASE_URI', "mongodb+srv://ayshamasterbot2:ayshamasterbot2@cluster0.wjpa2eg.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0")
+SECONDDB_URI = environ['SECONDDB_URI'].strip()
+DATABASE_URI = environ['DATABASE_URI'].strip()
+if SECONDDB_URI == DATABASE_URI:
+    # Search adds the results of both databases, so one shared database lists every file twice.
+    raise SystemExit("SECONDDB_URI must be a different database from DATABASE_URI.")
 DATABASE_NAME = environ.get('DATABASE_NAME', "Cluster0")
 COLLECTION_NAME = environ.get('COLLECTION_NAME', 'andi')
 
@@ -56,9 +65,9 @@ COLLECTION_NAME = environ.get('COLLECTION_NAME', 'andi')
 IS_VERIFY = is_enabled((environ.get('IS_VERIFY', 'False')), False)
 HOW_TO_VERIFY = environ.get('HOW_TO_VERIFY', "https://t.me/c/1845700490/3")
 VERIFY2_URL = environ.get('VERIFY2_URL', "mdisklink.link")
-VERIFY2_API = environ.get('VERIFY2_API', "4fa150d44b4bf6579c24b33bbbb786dbfb4fc673")
+VERIFY2_API = environ.get('VERIFY2_API', '')
 SHORTLINK_URL = environ.get('SHORTLINK_URL', 'clicksfly.com')
-SHORTLINK_API = environ.get('SHORTLINK_API', 'c2150e28189cefefd05f8a9c5c5770cc462033e3')
+SHORTLINK_API = environ.get('SHORTLINK_API', '')
 IS_SHORTLINK = is_enabled((environ.get('IS_SHORTLINK', 'False')), False)
 DELETE_CHANNELS = [int(dch) if id_pattern.search(dch) else dch for dch in environ.get('DELETE_CHANNELS', '0').split()]
 MAX_B_TN = environ.get("MAX_B_TN", "5")
@@ -67,7 +76,7 @@ PORT = environ.get("PORT", "8080")
 GRP_LNK = environ.get('GRP_LNK', 'https://t.me/+eh8kfm_AKC5mMTAx')
 CHNL_LNK = environ.get('CHNL_LNK', 'https://t.me/New_MoviesFile')
 MSG_ALRT = environ.get('MSG_ALRT', 'Wʜᴀᴛ Aʀᴇ Yᴏᴜ Lᴏᴏᴋɪɴɢ Aᴛ ?')
-LOG_CHANNEL = int(environ.get('LOG_CHANNEL', '-1001721072515'))
+LOG_CHANNEL = int(environ['LOG_CHANNEL'])
 SUPPORT_CHAT = environ.get('SUPPORT_CHAT', 'DQ_The_File_Donor_Support')
 P_TTI_SHOW_OFF = is_enabled((environ.get('P_TTI_SHOW_OFF', "True")), False)
 IMDB = is_enabled((environ.get('IMDB', "False")), False)

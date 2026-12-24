@@ -1,22 +1,22 @@
 {
-    "name": "DQ-The-File-Donor",
+    "name": "Red-Master-Bot",
     "description": "When you going to send file on telegram channel this bot will save that in database, So you can search that easily in inline mode",
     "stack": "container",
     "keywords": [
-      "telegram",
-      "auto-filter",
-      "filter",
-      "best",
-      "indian",
-      "pyrogram",
-      "media",
-      "search",
-      "channel",
-      "index",
-      "inline"
+        "telegram",
+        "auto-filter",
+        "filter",
+        "best",
+        "indian",
+        "pyrogram",
+        "media",
+        "search",
+        "channel",
+        "index",
+        "inline"
     ],
-    "website": "https://github.com/Joelkb/DQ-the-file-donor",
-    "repository": "https://github.com/Joelkb/DQ-the-file-donor",
+    "website": "https://github.com/fayisnkae-bit/Red-Master-Bot",
+    "repository": "https://github.com/fayisnkae-bit/Red-Master-Bot",
     "env": {
         "BOT_TOKEN": {
             "description": "Your bot token.",
@@ -32,7 +32,7 @@
         },
         "CHANNELS": {
             "description": "Username or ID of channel or group. Separate multiple IDs by space.",
-            "required": false
+            "required": true
         },
         "ADMINS": {
             "description": "Username or ID of Admin. Separate multiple Admins by space.",
@@ -51,19 +51,19 @@
             "required": false
         },
         "AUTH_CHANNEL": {
-            "description": "ID of channel.Make sure bot is admin in this channel. Without subscribing this channel users cannot use bot.",
-            "required": true
+            "description": "Leave empty when REQ_CHANNEL is set.",
+            "required": false
         },
         "REQ_CHANNEL": {
-            "description": "put same as auth channel ID of channel.Make sure bot is admin in this channel. Without subscribing this channel users cannot use bot.",
-            "required": true
+            "description": "ID of the channel people must ask to join before they get files. The bot must be an admin there. Leave empty to turn this off.",
+            "required": false
         },
         "DATABASE_URI": {
             "description": "mongoDB URI. Get this value from https://www.mongodb.com. For more help watch this video - https://youtu.be/dsuTn4qV2GA",
             "required": true
         },
         "SECONDDB_URI": {
-            "description": "second mongoDB URI. if u didnt have put same uri of the first Get this value from https://www.mongodb.com. For more help watch this video - https://youtu.be/dsuTn4qV2GA",
+            "description": "Second mongoDB URI. It must be a different database from DATABASE_URI, or every file is listed twice.",
             "required": true
         },
         "DATABASE_NAME": {
@@ -77,9 +77,11 @@
         }
     },
     "addons": [],
-    "buildpacks": [{
-        "url": "heroku/python"
-    }],
+    "buildpacks": [
+        {
+            "url": "heroku/python"
+        }
+    ],
     "formation": {
         "worker": {
             "quantity": 1,
