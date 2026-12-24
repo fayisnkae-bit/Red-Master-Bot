@@ -45,6 +45,7 @@ async def open_file(client, query, ident, file_id):
     if query.message.chat.type == enums.ChatType.PRIVATE:
         await query.answer()
         message = copy.copy(query.message)
+        message._client = client  # copying a Pyrogram object drops its client
         message.from_user = query.from_user
         message.command = ["start", payload]
         return await commands.start(client, message)
