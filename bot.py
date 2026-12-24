@@ -7,7 +7,7 @@ logging.getLogger().setLevel(logging.INFO)
 logging.getLogger("pyrogram").setLevel(logging.ERROR)
 logging.getLogger("imdbpy").setLevel(logging.ERROR)
 
-from pyrogram import Client, __version__
+from pyrogram import Client, raw, __version__
 from pyrogram.raw.all import layer
 from database.ia_filterdb import Media, Media2, choose_mediaDB, db as clientDB
 from database.users_chats_db import db
@@ -57,6 +57,8 @@ class Bot(Client):
             logging.info(f"Since primary DB have enough space ({free_dbSize}MB) left, It will be used for storing datas.")
         await choose_mediaDB()
         me = await self.get_me()
+        if not me.username:
+            me.username = await self.find_username()
         temp.ME = me.id
         temp.U_NAME = me.username
         temp.B_NAME = me.first_name
@@ -73,6 +75,14 @@ class Bot(Client):
         await app.setup()
         bind_address = "0.0.0.0"
         await web.TCPSite(app, bind_address, PORT).start()
+
+    async def find_username(self):
+        """Bots with more than one username have them in a list that get_me() ignores."""
+        user = (await self.invoke(raw.functions.users.GetUsers(id=[raw.types.InputUserSelf()])))[0]
+        for item in user.usernames or []:
+            if item.active:
+                return item.username
+        raise SystemExit("This bot has no active username. Check it in @BotFather.")
 
     async def stop(self, *args):
         await super().stop()
