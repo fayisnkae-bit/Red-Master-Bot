@@ -1,3 +1,4 @@
+from time import perf_counter
 from pyrogram import Client, filters, enums
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery
 from pyrogram.errors.exceptions.bad_request_400 import MessageTooLong, PeerIdInvalid
@@ -177,6 +178,19 @@ async def get_ststs(bot, message):
     used_dbSize2 = (stats2['dataSize']/(1024*1024))+(stats2['indexSize']/(1024*1024))
     free_dbSize2 = 512-used_dbSize2
     await rju.edit(script.STATUS_TXT.format((int(filesp)+int(totalsec)), total_users, totl_chats, filesp, round(used_dbSize, 2), round(free_dbSize, 2), totalsec, round(used_dbSize2, 2), round(free_dbSize2, 2)))
+
+@Client.on_message(filters.command('ping') & filters.user(ADMINS) & filters.incoming)
+async def ping(bot, message):
+    """Show how long a Telegram reply and each database take, in milliseconds."""
+    async def ms(task):
+        start = perf_counter()
+        result = await task
+        return result, round((perf_counter() - start) * 1000)
+
+    sent, reply_ms = await ms(message.reply('Checking speed..'))
+    _, first_ms = await ms(clientDB.command('ping'))
+    _, second_ms = await ms(clientDB2.command('ping'))
+    await sent.edit(f'<b>🏓 Pong!</b>\n\nTelegram reply: {reply_ms} ms\nDatabase 1: {first_ms} ms\nDatabase 2: {second_ms} ms\n\n1000 ms = 1 second')
 
 @Client.on_message(filters.command('invite') & filters.user(ADMINS))
 async def gen_invite(bot, message):
