@@ -14,15 +14,15 @@ SEARCH = ('search', '🔍 Search movies')
 STATUS = ('status', '📊 Status')
 
 # People see this before they press Start. At most 512 letters.
-DESCRIPTION = '''🎬 Welcome to MASTER 4.0
-
-Find films in your language, here in Telegram.
-
-🔍 Write a film name
-🎞 Choose the language and quality
-📥 Get your file
-
-👇 Tap START to begin'''
+DESCRIPTION = '''🎬 🄼🄰🅂🅃🄴🅁 4.0 🎬
+🍿 Your cinema in Telegram 🍿
+━━━━━━━━━━━━
+🔍 SEARCH – write a film name
+🎧 CHOOSE – language and quality
+📥 WATCH – get your file
+🔔 ALERTS – know when a film is added
+━━━━━━━━━━━━
+👇 Tap START and enjoy the show!'''
 # On the bot's profile, and in links to the bot. At most 120 letters.
 ABOUT = f'🎬 Films in your language. Write a film name and get your file.\n💬 Admin: @{APP_ADMIN}'
 
