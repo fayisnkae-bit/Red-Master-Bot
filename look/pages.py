@@ -7,6 +7,7 @@ ADMIN = f'https://t.me/{APP_ADMIN}'
 
 
 OPEN = '📺 Open Movies Website 🍿'
+BELOW = '📺 Open Movie Website 🍿'  # Under the typing box
 
 
 def may_use_app(user_id):
@@ -33,7 +34,7 @@ async def button_below(user):
     """The website's button under the typing box. It writes its words, and the answer opens the app: Telegram does not tell
     the app who someone is when it is opened from there directly."""
     if may_use_app(user.id):
-        await send_keys(user.id, f"{bold('👋 Hello')} {name_of(user)}!\nTap the button under the typing box to open the website. 👇", OPEN)
+        await send_keys(user.id, f"{bold('👋 Hello')} {name_of(user)}!\nTap the button under the typing box to open the website. 👇", BELOW)
 
 
 def website(user, private):

@@ -276,7 +276,7 @@ async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
     return SimpleNamespace(id=sent.id, chat_id=chat_id)
 
 
-async def send_keys(chat_id, text, words, style=RED, hint='Write a movie name'):
+async def send_keys(chat_id, text, words, style=GREEN, hint='Write a movie name'):
     """Send a message that puts one button under the box where people type. Tapping it writes `words` in the chat."""
     try:
         await _call('sendMessage', {'chat_id': str(chat_id), 'parse_mode': 'HTML', 'text': strong(text), 'reply_markup': {
