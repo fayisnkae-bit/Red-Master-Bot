@@ -86,7 +86,8 @@ PAGES = {
               'Pictures: “Sintel” and “Tears of Steel”, © Blender Foundation, '
               '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and recoloured.',
               lambda: [[b('💬 Contact admin', url=ADMIN)], [b('📺 Movie group', url=GRP_LNK), b('Source code', 'source')], back()]),
-    'source': ('about', '<b>Source code</b>\nThis bot is an open source project.', lambda: [back('about')]),
+    'source': ('about', '<b>💻 Projects and source code</b>\nFor any project or source code, please ask the admin.',
+               lambda: [[b('💬 Contact admin', url=ADMIN)], back('about')]),
     'owner_info': ('about', f'<b>Bot owner</b>\n@{APP_ADMIN}', lambda: [[b('💬 Contact admin', url=ADMIN)], back('start')]),
 }
 ADMIN_PAGES = {

@@ -30,8 +30,8 @@ DESCRIPTION = bold('''🎬 MASTER 4.0 🎬
 🔔 ALERTS – when a film is added
 
 👇 Tap START and enjoy the show!''')
-# On the bot's profile, and in links to the bot. At most 120 letters.
-ABOUT = f'🎬 Films in your language. Write a film name and get your file.\n💬 Admin: @{APP_ADMIN}'
+# On the bot's profile, and in links to the bot. At most 120 letters. The name of the admin stays plain, so that it is a link.
+ABOUT = bold('🎬 Your cinema files are here\n💬 Admin: ') + f'@{APP_ADMIN}'
 
 
 async def _try(method, fields, photo=None, part='photo'):

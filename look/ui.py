@@ -8,11 +8,13 @@ import html
 import io
 import json
 import logging
+import re
 import time
 import zlib
 from pathlib import Path
 from types import SimpleNamespace
 import aiohttp
+from pyrogram import raw
 from pyrogram.enums import ParseMode
 from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, WebAppInfo
@@ -80,6 +82,44 @@ def colour(button, place=0):
 
 def _keyboard(rows):
     return json.dumps({'inline_keyboard': [[{**x, 'style': colour(x, n)} for n, x in enumerate(row)] for row in rows or [] if row]})
+
+
+def strong(text):
+    """The bot writes in bold. Words in <code> stay as they are: Telegram does not mix the two."""
+    out, code = [], 0
+    for part in re.split(r'(<[^<>]+>)', text or ''):
+        tag = re.match(r'<(/?)(\w+)', part)
+        if tag and tag[2] in ('b', 'strong'):
+            continue
+        if tag and tag[2] in ('code', 'pre'):
+            code += -1 if tag[1] else 1
+        if tag or code or not part.strip():
+            out.append(part)
+        elif out and out[-1].endswith('</b>'):
+            out[-1] = out[-1][:-4] + part + '</b>'
+        else:
+            words = part.strip()
+            before, after = part.split(words, 1)
+            out.append(f'{before}<b>{words}</b>{after}')
+    return ''.join(out)
+
+
+def write_strong(parser):
+    """The same for messages that Pyrogram sends."""
+    parse = parser.parse
+
+    async def strong_parse(text, mode=None):
+        found = await parse(text, mode)
+        size = len(found['message'].encode('utf-16-le')) // 2
+        others = [x for x in found['entities'] or [] if not isinstance(x, raw.types.MessageEntityBold)]
+        code = sorted((x.offset, x.offset + x.length) for x in others if isinstance(x, (raw.types.MessageEntityCode, raw.types.MessageEntityPre)))
+        at, bold = 0, []
+        for start, end in [*code, (size, size)]:
+            if start > at:
+                bold.append(raw.types.MessageEntityBold(offset=at, length=start - at))
+            at = max(at, end)
+        return {'message': found['message'], 'entities': sorted(others + bold, key=lambda x: x.offset) or None}
+    parser.parse = strong_parse
 
 
 def from_plain(markup):
@@ -210,6 +250,7 @@ async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
     fields = {'chat_id': str(chat_id), 'parse_mode': 'HTML', 'reply_markup': _keyboard(rows)}
     if reply_to:
         fields['reply_parameters'] = {'message_id': reply_to, 'allow_sending_without_reply': True}
+    text = strong(text)
     try:
         if photo:
             result = await _with_picture('sendPhoto', {**fields, 'caption': text}, photo)
@@ -232,6 +273,7 @@ async def edit(client, message, text, rows=None, photo=None):
     has_picture = bool(getattr(message, 'photo', None))
     if photo and not has_picture and not getattr(message, 'text', None):
         return await send(client, chat_id, text, rows, photo)  # Buttons under a film file: the file must stay
+    text = strong(text)
     fields = {'chat_id': str(chat_id), 'message_id': str(message.id), 'reply_markup': _keyboard(rows)}
     try:
         if photo:

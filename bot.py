@@ -22,7 +22,7 @@ from datetime import date, datetime
 import pytz
 from aiohttp import ClientSession, ClientTimeout, web
 from plugins import web_server
-from look.ui import Coloured, begin, soon
+from look.ui import Coloured, begin, soon, write_strong
 from sample_info import tempDict
 
 
@@ -50,6 +50,7 @@ class Bot(Coloured, Client):
             plugins={"root": "plugins"},
             sleep_threshold=10,
         )
+        write_strong(self.parser)
 
     async def start(self):
         b_users, b_chats = await db.get_banned()

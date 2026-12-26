@@ -69,7 +69,8 @@ class Bot:
         if body:
             assert Image.open(io.BytesIO(body)).size[0] == 2560
         text = fields.get('text') or fields.get('caption') or media.get('caption') or ''
-        assert len(text) <= 1024
+        assert len(re.sub('<[^>]+>', '', text)) <= 1024
+        assert not re.search(r'\w', re.sub(r'<b>.*?</b>|<code>.*?</code>|<[^>]+>', '', text, flags=re.S)), text  # All in bold
         for tag in ('b', 'a', 'blockquote', 'code'):
             assert len(re.findall(f'<{tag}[ >]', text)) == text.count(f'</{tag}>'), text
         assert not fields.get('media') or media['media'] in ('attach://photo', 'known')
@@ -322,7 +323,7 @@ async def everything():
         assert 'Film+X+2026' in button(call, 'spelling')['url'] and button(call, 'Tell me')['style'] == 'success' and button(call, 'Close')['style'] == 'danger'
         calls = await bot.press(ANU, f'wait#{ask}', GROUP, reply_to=asked)
         call = find(calls, 'editMessageMedia')[0]
-        assert 'Anu &lt;3</a>, I will message' in call.text and isinstance(call.picture, bytes)  # Its own picture
+        assert 'Anu &lt;3</b></a><b>, I will message' in call.text and isinstance(call.picture, bytes)  # Its own picture
         assert 'I will message you when Film X (2026)' in calls[0].text and button(call, '✓ I will message you')['style'] == 'success' and '1 person is waiting' in call.text
         assert 'I will message you when it is added' in (await bot.press(ANU, f'wait#{ask}', GROUP))[0].text
         calls = await bot.press(BEN, f'wait#{ask}', GROUP, reply_to=asked)
@@ -332,7 +333,7 @@ async def everything():
         await temp.WAITS.remove(BEN, temp.WAITS.key('Film X', 2026))
         url = (await bot.press(BEN, f'wait#{ask}', GROUP, reply_to=asked))[0].url
         assert url == f'https://t.me/Master_Test_bot?start=wait_{ask}'
-        assert 'I will message you when <b>Film X (2026)</b> is added' in find(await bot.write(BEN, f'/start wait_{ask}'), 'sendMessage')[0].text
+        assert 'I will message you when</b> <b>Film X (2026) is added' in find(await bot.write(BEN, f'/start wait_{ask}'), 'sendMessage')[0].text
         assert not find(await bot.press(BEN, f'shut#{ask}', GROUP), 'delete') and find(await bot.press(ANU, f'shut#{ask}', GROUP), 'delete')
         assert (await bot.write(ANU, 'പുലി', GROUP))[0].picture and 'പുലി' in bot.calls[0].text
         assert not await bot.write(ANU, 'hello everyone how are you all doing today my friends', GROUP)
@@ -376,7 +377,7 @@ async def everything():
         assert 'Saved' in calls[0].text and button(find(calls, 'editMessageReplyMarkup')[0], '✓ In my list')['style'] == 'success'
         assert button(find(await bot.press(ANU, 'file#a1', photo=None), 'file')[0], '✓ In my list')
         call = find(await bot.write(ANU, '/mylist'), 'sendPhoto')[0]
-        assert '1.</b> Sintel' in call.text
+        assert '1. Sintel' in call.text
         call = find(await bot.press(ANU, button(call, '1')['callback_data']), 'editMessageMedia')[0]
         assert 'It is empty' in find(await bot.press(ANU, button(call, 'Remove')['callback_data']), 'editMessageMedia')[0].text
         assert "can’t be saved" in (await bot.press(ANU, 'my#c1'))[0].text
@@ -548,7 +549,7 @@ def test_pictures_are_remembered():
 def test_menu():
     """The menu and profile are set at the start. Texts and the picture only when they changed, so changes in BotFather are kept."""
     from look import menu
-    assert len(menu.DESCRIPTION.encode('utf-16-le')) <= 1024 and 'START' in __import__('unicodedata').normalize('NFKC', menu.DESCRIPTION) and len(menu.ABOUT) <= 120
+    assert len(menu.DESCRIPTION.encode('utf-16-le')) <= 1024 and 'START' in __import__('unicodedata').normalize('NFKC', menu.DESCRIPTION) and len(menu.ABOUT.encode('utf-16-le')) <= 240
 
     async def check():
         calls, broken = [], set()
@@ -591,3 +592,20 @@ def test_menu():
             ui.API = before
             await server.close()
     LOOP.run_until_complete(check())
+
+
+def test_strong():
+    """Every message is bold, and links, quotes and commands inside it still work."""
+    from pyrogram.parser import Parser
+    assert ui.strong('<b>Hi 👋</b>\nWrite a <a href="x">name</a> &lt;3') == '<b>Hi 👋\nWrite a </b><a href="x"><b>name</b></a> <b>&lt;3</b>'
+    assert ui.strong('Use <code>/link</code> now') == '<b>Use</b> <code>/link</code> <b>now</b>' and ui.strong('') == ''
+    parser = Parser(None)
+    ui.write_strong(parser)
+
+    async def check(text, mode=enums.ParseMode.HTML):
+        found = await parser.parse(text, mode)
+        return found['message'], [(type(x).__name__[13:], x.offset, x.length) for x in found['entities'] or []]
+    run = LOOP.run_until_complete
+    assert run(check('🎬 <b>Hi</b> there')) == ('🎬 Hi there', [('Bold', 0, 11)])
+    assert run(check('Use <code>/a</code> now')) == ('Use /a now', [('Bold', 0, 4), ('Code', 4, 2), ('Bold', 6, 4)])
+    assert run(check('plain', enums.ParseMode.DISABLED)) == ('plain', [('Bold', 0, 5)]) and run(check('')) == ('', [])
