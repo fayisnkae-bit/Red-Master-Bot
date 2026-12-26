@@ -150,6 +150,10 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
     async def admin_state(user, data, boss):
         return await films.set_state(data.get('id'), data.get('state'))
 
+    @ask('admin/poster', admin=True)
+    async def admin_poster(user, data, boss):
+        return await films.set_poster(data.get('id'), data.get('poster'))
+
     @ask('admin/remove', admin=True)
     async def admin_remove(user, data, boss):
         await films.remove(data.get('id'))
@@ -159,6 +163,15 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
     async def admin_auto(user, data, boss):
         await films.set_auto(data.get('on'))
         return {'ok': True}
+
+    async def image(request):
+        body = await films.image(request.match_info['id'])
+        if not body:
+            raise web.HTTPNotFound()
+        # A new poster gets a new address, so phones can keep this one.
+        return web.Response(body=body, content_type='image/jpeg', headers={
+            'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff'})
+    web_app.router.add_get('/app/img/{id:[0-9a-f]{24}}.jpg', image)
 
     def static(name, kind):
         body = (STATIC / name).read_bytes()

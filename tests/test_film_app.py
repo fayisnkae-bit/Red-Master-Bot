@@ -349,6 +349,41 @@ def test_admin_edits():
 
 
 @needs_db
+def test_posters():
+    async def work():
+        import base64
+        def data(mark=b'a', size=50):
+            return 'data:image/jpeg;base64,' + base64.b64encode(b'\xff\xd8\xff' + mark * size + b'\xff\xd9').decode()
+        async with World(auto=True) as w:
+            await w.add('a', 'Rain Road 2026 720p mkv')
+            await w.films.sync()
+            film = next(iter(w.films.films.values()))
+            del film['poster']                                          # saved before posters existed
+            await w.ask('admin/poster', {'id': film['_id'], 'poster': data()}, status=403)
+            for bad in ('', None, 'x', data()[:-8], 'data:image/svg+xml;base64,PHN2Zz4=', data(size=500_000)):
+                await w.ask('admin/poster', {'id': film['_id'], 'poster': bad}, user=1, status=400)
+            first = (await w.ask('admin/poster', {'id': film['_id'], 'poster': data()}, user=1))['poster']
+            r = await w.http.get(first)
+            assert r.status == 200 and r.content_type == 'image/jpeg' and (await r.read())[3:4] == b'a'
+            assert (await w.ask('home'))['hero']['poster'] == first
+            form = {'id': film['_id'], 'title': 'Rain Road', 'year': 2026, 'show': True, 'getfile': True}
+            assert (await w.ask('admin/save', form, user=1))['poster'] == first       # an edit keeps it
+            assert film['looked'] is False                                             # TMDB can still add details later
+            second = (await w.ask('admin/save', {**form, 'poster': data(b'b')}, user=1))['poster']
+            assert second != first and (await w.http.get(first)).status == 404
+            await w.add('x', 'VID 2034 mp4')
+            await w.films.sync()
+            odd = next(f for f in w.films.films.values() if f['state'] == 'check')
+            joined = await w.ask('admin/save', {**form, 'id': odd['_id']}, user=1)     # joining keeps the poster
+            assert joined['poster'] == second and (await w.http.get(second)).status == 200
+            assert (await w.ask('admin/save', {**form, 'id': odd['_id'], 'poster': ''}, user=1))['poster'] == ''
+            new = await w.ask('admin/save', {'title': 'New One', 'show': True, 'poster': data()}, user=1)
+            await w.ask('admin/remove', {'id': new['id']}, user=1)
+            assert await w.db.app_images.count_documents({}) == 0
+    run(work)
+
+
+@needs_db
 def test_page_files():
     async def work():
         async with World() as w:

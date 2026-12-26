@@ -18,7 +18,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const tg = window.Telegram?.WebApp;
 const el = (id) => document.getElementById(id);
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
-const pic = (path, size) => /^\/[\w-]+\.(jpg|png|webp)$/.test(path || '') ? `https://image.tmdb.org/t/p/${size}${path}` : '';
+const pic = (path, size) => /^\/app\/img\/[0-9a-f]{24}\.jpg$/.test(path || '') ? path : /^\/[\w-]+\.(jpg|png|webp)$/.test(path || '') ? `https://image.tmdb.org/t/p/${size}${path}` : '';
 
 const S = { tab: 'home', lang: 'en', home: null, found: null, mine: null, saved: new Set(), admin: false, q: '', genre: 0, filmLang: '', film: null, file: '', drop: false, over: null, list: null, state: 'shown', aq: '', form: null, busy: false };
 const t = () => TEXT[S.lang];
@@ -56,6 +56,22 @@ const header = () => `<header><div class="brand" role="img" aria-label="MASTER 4
 const fail = (message) => `<div class="empty"><p>${esc(message)}</p><br><button class="glass" data-do="again">${esc(t().again)}</button></div>`;
 const name = (f, tag = 'h1') => `<${tag} class="name${f.title.length > 24 ? ' long' : ''}">${esc(f.title)}</${tag}>`;
 
+// The big picture. A film with only a poster gets the poster in front of a soft copy of itself.
+function big(f) {
+  const wide = pic(f.backdrop, 'w1280'), tall = pic(f.poster, 'w500');
+  return wide ? `<img src="${wide}" alt="">` : tall ? `<img class="soft" src="${tall}" alt=""><img class="front" src="${tall}" alt="">` : '';
+}
+
+// Makes a chosen photo small enough to store: at most 600 wide, as JPEG.
+async function shrink(file) {
+  let image;
+  try { image = await createImageBitmap(file); } catch { throw new Stop('This picture could not be read. Choose a JPG or PNG picture.'); }
+  const scale = Math.min(1, 600 / image.width, 1200 / image.height), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(image.width * scale)); c.height = Math.max(1, Math.round(image.height * scale));
+  const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(image, 0, 0, c.width, c.height); image.close();
+  for (const q of [0.85, 0.7, 0.5, 0.3]) { const data = c.toDataURL('image/jpeg', q); if (data.length < 330000 || q === 0.3) return data; }
+}
+
 // Only admins get `todo`.
 function todo() {
   const n = S.home.todo || {}, one = n.waiting ? ['waiting', n.waiting, 'new film is waiting', 'new films are waiting'] : n.check ? ['check', n.check, 'file needs its film name', 'files need their film names'] : null;
@@ -66,9 +82,9 @@ function todo() {
 const VIEWS = {
   home() {
     const h = S.home; if (!h) return '<div class="wait"></div>';
-    const f = h.hero, src = f && (pic(f.backdrop, 'w1280') || pic(f.poster, 'w780'));
+    const f = h.hero;
     if (!f) return header() + `<div class="top"></div>${todo()}<p class="empty">${esc(t().empty)}</p>`;
-    return header() + `<div class="hero">${src ? `<img src="${src}" alt="">` : ''}<div class="shade"></div><div class="herotext"><div class="small" style="font-weight:600">${esc(t().tonight)}</div>${name(f)}<div class="small">${meta(f)}</div><div class="two"><button class="main" data-do="film" data-id="${esc(f.id)}">${icon('play', 20)}${esc(t().see)}</button><button class="glass" data-do="save" data-id="${esc(f.id)}">${esc(S.saved.has(f.id) ? t().saved : t().save)}</button></div></div></div>`
+    return header() + `<div class="hero">${big(f)}<div class="shade"></div><div class="herotext"><div class="small" style="font-weight:600">${esc(t().tonight)}</div>${name(f)}<div class="small">${meta(f)}</div><div class="two"><button class="main" data-do="film" data-id="${esc(f.id)}">${icon('play', 20)}${esc(t().see)}</button><button class="glass" data-do="save" data-id="${esc(f.id)}">${esc(S.saved.has(f.id) ? t().saved : t().save)}</button></div></div></div>`
       + todo() + row(t().week, h.week) + row(t().ott, h.ott, (x) => coming(x, x.ott)) + row(t().soon, h.cinema, (x) => coming(x, x.cinema))
       + (h.langs.length > 1 ? `<section><h2>${esc(t().byLang)}</h2><div class="chips">${chips('byLang', '', h.langs.map((l) => [l, LANG_NAMES[l]]))}</div></section>` : '')
       + (h.more.length ? `<section><h2>${esc(t().more)}</h2><div class="grid">${h.more.map(poster).join('')}</div></section>` : '')
@@ -99,24 +115,25 @@ const VIEWS = {
     const l = S.list; if (!l) return '<div class="empty"></div>';
     const note = !l.tmdb ? '<p class="names" style="padding-bottom:14px">Posters, stories and trailers are not switched on yet. They need the TMDB key.</p>' : '';
     const help = { waiting: 'No films are waiting.', check: 'No files to check. A file comes here when its name is unclear.', shown: 'No films in the app yet.', hidden: 'No hidden films.' };
-    return note + (l.films.length ? l.films.map((f) => `<div class="item">${art(f)}<div class="what"><button class="what" data-do="edit" data-id="${esc(f.id)}"><strong>${esc(f.title)}${f.tonight ? ' ★' : ''}</strong><span class="sub">${esc([f.year, langs(f), f.files.length ? f.files.length + (f.files.length === 1 ? ' file' : ' files') : 'No file'].filter(Boolean).join(' · '))}</span>${f.state === 'check' ? `<span class="names">${esc(f.files.map((x) => x.name).join(', '))}</span>` : ''}</button><div class="tiny">${f.state === 'shown' ? `<button class="glass" data-do="hide" data-id="${esc(f.id)}">Hide</button>` : f.state === 'check' ? '' : `<button class="main" data-do="show" data-id="${esc(f.id)}">Show</button>`}<button class="glass" data-do="edit" data-id="${esc(f.id)}">${f.state === 'check' ? 'Choose the film' : 'Edit'}</button></div></div></div>`).join('') + (l.total > l.films.length ? `<p class="names">Showing ${l.films.length} of ${l.total}. Search to find others.</p>` : '') : `<p class="empty">${S.aq ? 'No film found.' : help[S.state]}</p>`);
+    return note + (l.films.length ? l.films.map((f) => `<div class="item">${art(f)}<div class="what"><button class="what" data-do="edit" data-id="${esc(f.id)}"><strong>${esc(f.title)}${f.tonight ? ' ★' : ''}</strong><span class="sub">${esc([f.year, langs(f), f.files.length ? f.files.length + (f.files.length === 1 ? ' file' : ' files') : 'No file'].filter(Boolean).join(' · '))}</span>${f.state === 'check' ? `<span class="names">${esc(f.files.map((x) => x.name).join(', '))}</span>` : ''}</button><div class="tiny">${f.state === 'shown' ? `<button class="glass" data-do="hide" data-id="${esc(f.id)}">Hide</button>` : f.state === 'check' ? '' : `<button class="main" data-do="show" data-id="${esc(f.id)}">Show</button>`}${pic(f.poster, 'w92') || f.state === 'check' ? '' : `<button class="glass" data-do="rowPoster" data-id="${esc(f.id)}">Add poster</button>`}<button class="glass" data-do="edit" data-id="${esc(f.id)}">${f.state === 'check' ? 'Choose the film' : 'Edit'}</button></div></div></div>`).join('') + (l.total > l.films.length ? `<p class="names">Showing ${l.films.length} of ${l.total}. Search to find others.</p>` : '') : `<p class="empty">${S.aq ? 'No film found.' : help[S.state]}</p>`);
   },
 };
 function filmPage() {
   const f = S.film; if (!f) return '';
-  const src = pic(f.backdrop, 'w1280') || pic(f.poster, 'w780'), file = f.files?.find((x) => x.id === S.file);
+  const file = f.files?.find((x) => x.id === S.file);
   const many = new Set((f.files || []).map((x) => x.langs.join())).size > 1;
   const label = (x) => (x.q || t().origin) + (many && x.langs.length ? ' ' + x.langs.map((l) => LANG_NAMES[l]).join(', ') : '');
   const get = file ? `<div class="get"><div class="split"><button data-do="get"${S.busy ? ' disabled' : ''}>${esc(S.busy ? t().sending : t().file)}</button><button data-do="drop" aria-expanded="${S.drop}" aria-label="${esc(t().quality + ', ' + label(file))}">${esc(file.q || t().origin)}${icon(S.drop ? 'up' : 'down', 18)}</button></div>${S.drop ? `<div class="drop" role="listbox" aria-label="${esc(t().quality)}">${f.files.map((x) => `<button role="option" aria-selected="${x === file}" class="${x === file ? 'on' : ''}" data-do="quality" data-id="${x.id}"><span>${esc(label(x))}</span><span class="small muted">${size(x.size)}</span><i>${x === file ? icon('check', 20) : ''}</i></button>`).join('')}</div>` : ''}</div>` : '';
   const where = [f.cinema && `${esc(t().cinema)}: ${esc(dated(f.cinema).day + ' ' + dated(f.cinema).month + ' ' + f.cinema.slice(0, 4))}`, f.ott && `OTT: ${esc(dated(f.ott).day + ' ' + dated(f.ott).month + ' ' + f.ott.slice(0, 4))}`].filter(Boolean);
   return `<div class="film">${S.drop ? '<div class="away" data-do="drop"></div>' : ''}<button class="round corner" style="left:14px" data-do="back" aria-label="${esc(t().back)}">${icon('back')}</button><button class="round corner${S.saved.has(f.id) ? ' on' : ''}" style="right:14px" data-do="save" data-id="${esc(f.id)}" aria-pressed="${S.saved.has(f.id)}" aria-label="${esc(t().save)}">${icon('mine', 20)}</button>
-    <div class="cover">${src ? `<img src="${src}" alt="">` : ''}<div class="shade"></div><div class="herotext">${name(f)}<div class="small">${meta(f)}</div></div></div>
+    <div class="cover">${big(f)}<div class="shade"></div><div class="herotext">${name(f)}<div class="small">${meta(f)}</div></div></div>
     <div class="body"><div class="acts">${get}${f.trailer ? `<button class="${file ? 'glass' : 'main'}" data-do="trailer">${icon('play', 18)}${esc(t().watchTr)}</button>` : ''}</div>
     ${f.story ? `<p style="font-size:18px;line-height:1.55">${esc(f.story)}</p>` : ''}
     ${f.scenes?.length ? `<div class="scenes"><h2 style="padding:0 20px 14px">${esc(t().scenes)}</h2><div class="row">${f.scenes.map((s) => pic(s, 'w780')).filter(Boolean).map((s) => `<img src="${s}" alt="" loading="lazy">`).join('')}</div></div>` : ''}
     ${where.length ? `<div><h2>${esc(t().where)}</h2>${where.map((w) => `<p class="muted">${w}</p>`).join('')}</div>` : ''}
     ${f.cast?.length ? `<div><h2>${esc(t().cast)}</h2><p class="muted">${esc(f.cast.join(', '))}</p></div>` : ''}</div></div>`;
 }
+const posterNow = (f) => f.poster || (f.poster === '' && f.ownPoster ? '' : pic(f.posterNow, 'w342'));
 const sheet = (title, body) => `<div class="back" data-do="shut"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="head"><h2>${esc(title)}</h2><button class="round" data-do="shut" aria-label="${esc(t().close_)}">${icon('x', 20)}</button></div>${body}</div></div>`;
 const toggle = (key, title, sub) => `<button class="line" role="switch" aria-checked="${!!S.form[key]}" data-do="flip" data-id="${key}"><span>${title}${sub ? `<span class="sub" style="font-weight:400">${sub}</span>` : ''}</span><span class="switch"></span></button>`;
 const OVER = {
@@ -129,6 +146,7 @@ const OVER = {
     return `<div class="page" style="background:var(--bg)"><div class="form" role="dialog" aria-label="Film"><div class="head" style="justify-content:flex-start"><button class="round" data-do="shut" aria-label="Close">${icon('x', 20)}</button><h2>${f.id ? 'Edit film' : 'Add a film'}</h2></div>
       ${f.files.length ? `<p class="names">${f.files.map((x) => esc(x.name) + ' (' + size(x.size) + ')').join('<br>')}</p>` : ''}
       ${field('title', 'Film name', 'maxlength="120" placeholder="Type the film name"')}${field('year', 'Year', 'inputmode="numeric" maxlength="4" placeholder="2027"')}
+      <div class="field">Poster<div class="posterline"><span class="art">${posterNow(f) ? `<img src="${posterNow(f)}" alt="Poster now">` : ''}</span><div class="acts"><button class="glass" data-do="formPoster">${posterNow(f) ? 'Change poster' : 'Upload poster'}</button>${f.poster || (f.ownPoster && f.poster === undefined) ? '<button class="glass" data-do="noPoster">Remove my poster</button>' : ''}</div></div></div>
       ${S.list?.tmdb ? `<button class="glass" data-do="options">Find poster and details</button>${f.found ? (f.found.length ? `<div>${f.found.map((o) => `<button class="line" data-do="pickInfo" data-id="${o.id}" aria-pressed="${o.id === f.tmdb}"><span style="display:flex;gap:12px;align-items:center"><span class="art" style="width:44px;flex:none;border-radius:6px">${pic(o.poster, 'w92') ? `<img src="${pic(o.poster, 'w92')}" alt="">` : ''}</span><span>${esc(o.title)}<span class="sub">${esc([o.year, LANG_NAMES[o.lang]].filter(Boolean).join(' · '))}</span></span></span>${o.id === f.tmdb ? icon('check') : ''}</button>`).join('')}</div>` : '<p class="names">Nothing found. Check the spelling, or save without details.</p>') : ''}` : ''}
       <div class="field">Language<div class="chips wrap">${chips('formLang', f.lang, [['', 'From the file'], ...Object.entries(LANG_NAMES)])}</div></div>
       <div class="two">${field('cinema', 'Cinema date', 'type="date"')}${field('ott', 'OTT date', 'type="date"')}</div>
@@ -199,17 +217,20 @@ const DO = {
   async hide(id) { await api('admin/state', { id, state: 'hidden' }); toast('Hidden from the app.'); return adminLook(); },
   edit(id) {
     const f = S.list?.films.find((x) => x.id === id);
-    S.form = f ? { id, title: f.title, year: f.year || '', lang: f.lang, cinema: f.myCinema, ott: f.myOtt, trailer: f.trailerLink || '', show: f.state !== 'hidden', tonight: f.tonight, getfile: f.getfile, tmdb: f.tmdb || null, files: f.files }
+    S.form = f ? { id, title: f.title, year: f.year || '', lang: f.lang, cinema: f.myCinema, ott: f.myOtt, trailer: f.trailerLink || '', show: f.state !== 'hidden', tonight: f.tonight, getfile: f.getfile, tmdb: f.tmdb || null, posterNow: f.poster, ownPoster: f.ownPoster, files: f.files }
       : { id: '', title: '', year: '', lang: '', cinema: '', ott: '', trailer: '', show: true, tonight: false, getfile: true, tmdb: null, files: [] };
     S.over = 'form'; drawOver();
   },
+  rowPoster(id) { choose(async (data) => { await api('admin/poster', { id, poster: data }); toast('Poster saved.'); return adminLook(); }); },
+  formPoster() { const form = S.form; choose((data) => { if (S.form === form) { form.poster = data; drawOver(); } }); },
+  noPoster() { S.form.poster = S.form.ownPoster ? '' : undefined; drawOver(); },
   flip(id) { S.form[id] = !S.form[id]; drawOver(); }, formLang(id) { S.form.lang = id; drawOver(); },
   async options() { if (!String(S.form.title).trim()) { S.form.error = 'Type the film name first.'; return drawOver(); } const r = await api('admin/options', { title: S.form.title, year: S.form.year }); S.form.found = r.films; S.form.error = ''; drawOver(); },
   pickInfo(id) { const o = S.form.found.find((x) => x.id === +id); S.form.tmdb = o.id; S.form.title = o.title; if (o.year) S.form.year = o.year; drawOver(); },
   async saveFilm() {
     if (S.busy) return;
     S.busy = true; S.form.error = ''; drawOver();
-    try { const { files, found, error, ...data } = S.form; await api('admin/save', data); S.busy = false; toast(data.show ? 'Saved. The app shows it now.' : 'Saved. It’s hidden in the app.'); shut(); return adminLook(); }
+    try { const { files, found, error, posterNow: _, ownPoster, ...data } = S.form; await api('admin/save', data); S.busy = false; toast(data.show ? 'Saved. The app shows it now.' : 'Saved. It’s hidden in the app.'); shut(); return adminLook(); }
     catch (e) { S.busy = false; S.form.error = e.message; drawOver(); }
   },
   remove() { S.over = 'remove'; drawOver(); }, toForm() { S.over = 'form'; drawOver(); },
@@ -220,6 +241,10 @@ document.addEventListener('click', tried(async (e) => {
   if (!hit || (hit.classList.contains('back') && e.target !== hit)) return;
   await DO[hit.dataset.do](hit.dataset.id ?? '');
 }));
+// Opens the phone's picture chooser
+let chosen;
+function choose(work) { chosen = work; el('pick').value = ''; el('pick').click(); }
+el('pick').addEventListener('change', tried(async () => { const file = el('pick').files[0], work = chosen; if (file && work) await work(await shrink(file)); }));
 let typing;
 document.addEventListener('input', (e) => {
   const x = e.target;

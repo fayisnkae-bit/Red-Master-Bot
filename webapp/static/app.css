@@ -29,6 +29,12 @@ header { position: absolute; top: calc(12px + var(--top)); left: 20px; right: 14
 .hero img { width: 100%; height: 100%; object-fit: cover; animation: drift 24s ease-in-out infinite alternate; }
 @keyframes drift { to { transform: scale(1.09); } }
 @media (prefers-reduced-motion: reduce) { .hero img { animation: none; } }
+.hero img.soft, .cover img.soft { filter: blur(22px) brightness(.7); transform: scale(1.15); animation: none; }
+.hero img.front, .cover img.front { position: absolute; left: 50%; top: calc(66px + var(--top)); height: 46%; width: auto; max-width: 70%; transform: translateX(-50%); border-radius: 12px; object-fit: contain; animation: none; box-shadow: 0 18px 50px #000000b3; z-index: 1; }
+.herotext { z-index: 1; }
+.posterline { display: flex; gap: 14px; align-items: center; }
+.posterline .art { width: 84px; flex: none; }
+.posterline .acts { flex: 1; }
 .shade { position: absolute; inset: 0 0 -2px; background: linear-gradient(#06080cb3, #06080c00 28%, #06080c40 50%, #06080ce6 82%, var(--bg)); }
 .herotext { position: absolute; left: 20px; right: 20px; bottom: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .name { font: 700 46px/1.05 Oswald, 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Telugu', sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
@@ -66,7 +72,7 @@ section > h2 { padding: 0 20px 14px; }
 #nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; line-height: 1.2; font-weight: 600; color: var(--muted); }
 #nav .on { color: #fff; }
 .film { position: relative; min-height: 100%; }
-.cover { position: relative; height: min(62vh, 560px); background: linear-gradient(160deg, #1d2633, #0c1017); }
+.cover { position: relative; overflow: hidden; height: min(62vh, 560px); background: linear-gradient(160deg, #1d2633, #0c1017); }
 .cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .cover .herotext { gap: 12px; text-align: center; }
 .body { padding: 20px 20px calc(40px + var(--bottom)); display: flex; flex-direction: column; gap: 28px; max-width: 640px; margin: 0 auto; }
@@ -107,7 +113,7 @@ section > h2 { padding: 0 20px 14px; }
 .item > .art b { inset: auto 5px 6px; font-size: 11px; }
 .item .what { flex: 1; min-width: 0; text-align: left; }
 .item strong { display: block; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
-.item .tiny { display: flex; gap: 8px; margin-top: 10px; }
+.item .tiny { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .tiny button { min-height: 44px; padding: 4px 18px; width: auto; font-size: 15px; }
 .pad { padding: 0 20px; max-width: 640px; margin: 0 auto; }
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600; min-width: 0; }

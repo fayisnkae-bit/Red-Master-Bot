@@ -1,8 +1,10 @@
 """The app's film list. It follows the bot's indexed files and adds film details.
 
-Only `app_films`, `app_users` and `app_settings` are written here. The bot's own collections are only read.
+Only `app_films`, `app_users`, `app_settings` and `app_images` are written here. The bot's own collections are only read.
 """
 import asyncio
+import base64
+import binascii
 import hashlib
 import logging
 import re
@@ -17,6 +19,7 @@ SHOWN, WAITING, CHECK, HIDDEN = 'shown', 'waiting', 'check', 'hidden'
 STATES = (SHOWN, WAITING, CHECK, HIDDEN)
 APP_LANGS = ('en', 'ml', 'hi', 'kn', 'te')
 READER = 2  # Raise this when parse() changes, so names it already read are read again.
+MAX_PICTURE = 400_000
 WEEK = 7 * 24 * 3600
 YOUTUBE = re.compile(r'(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^#]*&)?v=|embed/|shorts/|live/))([\w-]{11})(?![\w-])')
 
@@ -55,9 +58,23 @@ def day(value):
     return value
 
 
+def picture(data):
+    """The bytes of a poster sent by the app, which always sends a small JPEG."""
+    try:
+        body = base64.b64decode(str(data).removeprefix('data:image/jpeg;base64,'), validate=True)
+    except (binascii.Error, ValueError):
+        body = b''
+    if not body.startswith(b'\xff\xd8\xff') or not body.rstrip(b'\0').endswith(b'\xff\xd9'):
+        raise Problem('This picture could not be read. Choose a JPG or PNG picture.')
+    if len(body) > MAX_PICTURE:
+        raise Problem('This picture is too big.')
+    return body
+
+
 class Films:
     def __init__(self, db, sources, tmdb=None):
         self.films_col, self.users, self.settings_col = db.app_films, db.app_users, db.app_settings
+        self.images = db.app_images
         self.sources = sources  # the bot's file collections
         self.tmdb = tmdb
         self.films = {}
@@ -159,7 +176,7 @@ class Films:
     def blank(**fields):
         return {'_id': secrets.token_hex(6), 'title': '', 'year': None, 'keys': [], 'files': [], 'state': WAITING,
                 'getfile': True, 'tonight': False, 'manual': False, 'looked': False, 'info': {}, 'lang': '',
-                'trailer': '', 'cinema': '', 'ott': '', 'added': time.time(), **fields}
+                'trailer': '', 'cinema': '', 'ott': '', 'poster': '', 'added': time.time(), **fields}
 
     async def _put(self, film, **fields):
         await self.films_col.update_one({'_id': film['_id']}, {'$set': fields})
@@ -168,6 +185,22 @@ class Films:
     async def _drop(self, film):
         await self.films_col.delete_one({'_id': film['_id']})
         self.films.pop(film['_id'], None)
+        if film.get('poster') and not any(f.get('poster') == film['poster'] for f in self.films.values()):
+            await self.images.delete_one({'_id': film['poster']})
+
+    async def _put_poster(self, film, body):
+        """Give the film its own poster, or take it away when `body` is empty."""
+        old, new = film.get('poster'), ''
+        if body:
+            new = secrets.token_hex(12)
+            await self.images.insert_one({'_id': new, 'data': body})
+        await self._put(film, poster=new)
+        if old:
+            await self.images.delete_one({'_id': old})
+
+    async def image(self, image_id):
+        found = await self.images.find_one({'_id': image_id})
+        return bytes(found['data']) if found else None
 
     async def look_up(self):
         """Ask TMDB about films it has not been asked about yet."""
@@ -189,7 +222,8 @@ class Films:
                 twin = next((f for f in self.films.values() if info and f is not film and f['info'].get('tmdb') == info['tmdb']), None)
                 if twin:
                     # The same film under two spellings.
-                    await self._put(twin, keys=list(dict.fromkeys(twin['keys'] + film['keys'])), files=twin['files'] + film['files'])
+                    await self._put(twin, keys=list(dict.fromkeys(twin['keys'] + film['keys'])), files=twin['files'] + film['files'],
+                                    poster=twin.get('poster') or film.get('poster', ''))
                     await self._drop(film)
                     continue
                 fields = {'looked': True, 'info': info}
@@ -219,7 +253,7 @@ class Films:
     def card(self, film):
         info, (cinema, ott) = film['info'], self.dates(film)
         return {'id': film['_id'], 'title': self.title(film), 'year': film['year'] or info.get('year'), 'langs': self.langs(film),
-                'poster': info.get('poster', ''), 'backdrop': info.get('backdrop', ''), 'rating': info.get('rating', 0),
+                'poster': f"/app/img/{film['poster']}.jpg" if film.get('poster') else info.get('poster', ''), 'backdrop': info.get('backdrop', ''), 'rating': info.get('rating', 0),
                 'genres': info.get('genres', []), 'runtime': info.get('runtime', 0), 'cinema': cinema, 'ott': ott,
                 'trailer': film['trailer'] or info.get('trailer', ''), 'ready': bool(film['files'] and film['getfile'])}
 
@@ -292,7 +326,7 @@ class Films:
         cinema, ott = self.dates(film)
         return {**self.card(film), 'state': film['state'], 'tonight': film['tonight'], 'getfile': film['getfile'],
                 'trailerLink': film['trailer'] and f"https://youtu.be/{film['trailer']}", 'lang': film['lang'], 'myCinema': film['cinema'],
-                'myOtt': film['ott'], 'cinema': cinema, 'ott': ott, 'tmdb': film['info'].get('tmdb'),
+                'myOtt': film['ott'], 'cinema': cinema, 'ott': ott, 'tmdb': film['info'].get('tmdb'), 'ownPoster': bool(film.get('poster')),
                 'files': [{'name': f['name'], 'q': f['q'], 'size': f['size']} for f in film['files']]}
 
     def admin_list(self, state='', query=''):
@@ -333,6 +367,7 @@ class Films:
         cinema, ott, trailer = day(data.get('cinema')), day(data.get('ott')), youtube_id(data.get('trailer'))
         if cinema and ott and ott < cinema:
             raise Problem('The OTT date is before the cinema date.')
+        body = picture(data['poster']) if data.get('poster') else None
         lang = data.get('lang') if data.get('lang') in (*APP_LANGS, 'ta') else ''
         info, tmdb_id = None, data.get('tmdb')
         old = self._need(data['id']) if data.get('id') else None
@@ -353,12 +388,12 @@ class Films:
                 fields.update(info=info, looked=True)
             elif data.get('noinfo'):
                 fields.update(info={}, looked=True)
-            else:
+            elif self.tmdb:
                 fields['looked'] = True
             if film and other:
                 # The corrected name belongs to a film that is already here: put the files together.
                 fields.update(keys=list(dict.fromkeys(film['keys'] + other['keys'])), files=film['files'] + other['files'],
-                              added=max(film['added'], other['added']))
+                              added=max(film['added'], other['added']), poster=film.get('poster') or other.get('poster', ''))
                 if not film['info'] and info is None:
                     fields['info'] = other['info']
             elif film:
@@ -371,10 +406,19 @@ class Films:
                 film = self.blank(keys=[key], **fields)
                 self.films[film['_id']] = film
                 await self.films_col.insert_one(dict(film))
+            if body or data.get('poster') == '':
+                await self._put_poster(film, body)
             if film['tonight']:
                 for f in self.films.values():
                     if f['tonight'] and f is not film:
                         await self._put(f, tonight=False)
+        return self.admin_row(film)
+
+    async def set_poster(self, film_id, data):
+        body = picture(data)
+        async with self.lock:
+            film = self._need(film_id)
+            await self._put_poster(film, body)
         return self.admin_row(film)
 
     async def remove(self, film_id):
