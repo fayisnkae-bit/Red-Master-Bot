@@ -8,7 +8,7 @@ from .ui import Refused, _call
 
 logger = logging.getLogger(__name__)
 PICTURE = Path(__file__).parent.parent / 'about' / 'bot.jpg'
-WEBSITE = ('website', '🌐 Open Movies Website 🍿')
+WEBSITE = ('website', '📺 Open Movies Website 🍿')
 START = ('start', '🏠 Start – check if I am alive')
 SEARCH = ('search', '🔍 Search movies and series')
 STATUS = ('status', '📊 Status – total files and users')
