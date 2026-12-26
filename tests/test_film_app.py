@@ -46,6 +46,30 @@ def test_names(name, title, year, quality, langs, clear):
     assert (got['title'], got['year'], got['quality'], got['langs'], got['clear']) == (title, year, quality, langs, clear)
 
 
+def test_channel_tag_and_old_film():
+    name, caption = '@CC Links The Kid 1921 1080p BluRay x264 YIFY mp4', '@CC_Links.The.Kid.1921.1080p.BluRay.x264.YIFY.mp4'
+    got = parse(name, caption)
+    assert (got['title'], got['year'], got['quality'], got['clear']) == ('The Kid', 1921, '1080p', True)
+    assert parse('Highland Road 2027 720p', None)['title'] == 'Highland Road'
+    assert parse('Highland Road 2027 720p', 'Join @High and @Road_x')['title'] == 'Highland Road'
+
+
+@needs_db
+def test_names_are_read_again():
+    async def work():
+        async with World() as w:
+            await w.db.andi.insert_one({'_id': 'k', 'file_name': '@CC Links The Kid 1921 1080p mp4', 'caption': '@CC_Links.The.Kid.1921', 'file_size': 1, 'mime_type': 'video/mp4', 'file_type': 'document'})
+            old = {'title': 'Links The Kid 1921', 'keys': ['linksthekid1921:'], 'files': [{'id': 'k', 'q': '1080p', 'langs': [], 'size': 1, 'name': 'x'}]}
+            await w.db.app_films.insert_one(Films.blank(**old, state='shown'))
+            await w.films.load()
+            await w.films.sync()
+            film, = w.films.films.values()
+            assert (film['title'], film['year'], film['keys'], film['state']) == ('The Kid', 1921, ['thekid:1921'], 'shown')
+            assert (await w.db.app_settings.find_one({'_id': 'app'}))['reader'] == w.films.reader
+            assert (await w.db.app_films.find_one({}))['title'] == 'The Kid'
+    run(work)
+
+
 def test_signature():
     assert telegram_user(signed(), TOKEN)['id'] == 5
     assert telegram_user(signed(token='2:other'), TOKEN) is None

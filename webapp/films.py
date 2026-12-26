@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 SHOWN, WAITING, CHECK, HIDDEN = 'shown', 'waiting', 'check', 'hidden'
 STATES = (SHOWN, WAITING, CHECK, HIDDEN)
 APP_LANGS = ('en', 'ml', 'hi', 'kn', 'te')
+READER = 2  # Raise this when parse() changes, so names it already read are read again.
 WEEK = 7 * 24 * 3600
 YOUTUBE = re.compile(r'(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^#]*&)?v=|embed/|shorts/|live/))([\w-]{11})(?![\w-])')
 
@@ -63,11 +64,13 @@ class Films:
         self.auto = False
         self.lock = asyncio.Lock()
         self.counts = None
+        self.reader = READER
 
     async def load(self):
         self.films = {f['_id']: f async for f in self.films_col.find({})}
         saved = await self.settings_col.find_one({'_id': 'app'}) or {}
         self.auto = bool(saved.get('auto'))
+        self.reader = saved.get('reader', 1)
 
     async def run(self, every=60):
         while True:
@@ -88,7 +91,7 @@ class Films:
             return
         rows = {}
         for source in self.sources:
-            async for row in source.find({}, {'file_name': 1, 'file_size': 1, 'mime_type': 1, 'file_type': 1}):
+            async for row in source.find({}, {'file_name': 1, 'file_size': 1, 'mime_type': 1, 'file_type': 1, 'caption': 1}):
                 rows.setdefault(row['_id'], row)
         async with self.lock:
             known = {}
@@ -101,16 +104,18 @@ class Films:
                         await self._drop(film)
                         continue
                 known.update((x['id'], film) for x in keep)
+            if self.reader != READER:
+                await self._read_again(rows)
             by_key = {k: f for f in self.films.values() for k in f['keys']}
             for file_id, row in rows.items():
                 name = row.get('file_name') or ''
                 if file_id in known or not is_video(name, row.get('mime_type'), row.get('file_type')):
                     continue
-                await self._add_file(by_key, file_id, name, row.get('file_size') or 0)
+                await self._add_file(by_key, file_id, name, row.get('file_size') or 0, row.get('caption'))
         self.counts = mark
 
-    async def _add_file(self, by_key, file_id, name, size):
-        got = parse(name)
+    async def _add_file(self, by_key, file_id, name, size, caption):
+        got = parse(name, caption)
         entry = {'id': file_id, 'q': got['quality'], 'langs': got['langs'], 'size': size, 'name': name}
         # Unclear names never join each other: each one waits for an admin.
         key = film_key(got['title'], got['year']) if got['clear'] else 'file:' + short(file_id)
@@ -123,6 +128,26 @@ class Films:
         by_key[key] = film
         self.films[film['_id']] = film
         await self.films_col.insert_one(dict(film))
+
+    async def _read_again(self, rows):
+        """Correct names that an older parse() read. Films an admin edited, or TMDB knows, stay as they are."""
+        for film in list(self.films.values()):
+            row = rows.get(film['files'][0]['id']) if film['files'] else None
+            if not row or film['manual'] or film['info']:
+                continue
+            got = parse(row.get('file_name') or '', row.get('caption'))
+            key = film_key(got['title'], got['year'])
+            if not got['clear'] or key in film['keys']:
+                continue
+            twin = next((f for f in self.films.values() if f is not film and key in f['keys']), None)
+            if twin:
+                await self._put(twin, files=twin['files'] + film['files'])
+                await self._drop(film)
+            else:
+                state = WAITING if film['state'] == CHECK else film['state']
+                await self._put(film, title=got['title'], year=got['year'], keys=[key], state=state, looked=False)
+        await self.settings_col.update_one({'_id': 'app'}, {'$set': {'reader': READER}}, upsert=True)
+        self.reader = READER
 
     @staticmethod
     def blank(**fields):

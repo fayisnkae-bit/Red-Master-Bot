@@ -9,7 +9,7 @@ LANGS = {
 WORD_TO_LANG = {word: code for code, words in LANGS.items() for word in words}
 QUALITY = re.compile(r'\b(2160|1440|1080|720|576|540|480|360|240)\s?p\b', re.I)
 FOUR_K = re.compile(r'\b(4k|uhd)\b', re.I)
-YEAR = re.compile(r'\b(19[3-9]\d|20[0-4]\d)\b')
+YEAR = re.compile(r'\b(19\d\d|20[0-4]\d)\b')
 SERIES = re.compile(r'\b(s\d{1,2}\s?(e|ep)\s?\d{1,3}|s\d{1,2}|season\s?\d+|episode\s?\d+|ep\s?\d+)\b', re.I)
 VIDEO_EXT = re.compile(r'\b(mkv|mp4|avi|mov|webm|m4v|ts)$', re.I)
 # The film's name ends where the first of these starts.
@@ -40,7 +40,10 @@ def is_video(name, mime, kind):
     return kind == 'video' or (mime or '').startswith('video/') or bool(VIDEO_EXT.search((name or '').strip()))
 
 
-def parse(name):
+def parse(name, caption=''):
+    # The bot saves "@Some_channel" as "@Some channel". The caption often still has the full tag.
+    for tag in re.findall(r'@\w+', caption or ''):
+        name = re.sub(re.escape(tag.replace('_', ' ')) + r'(?!\w)', ' ', name or '', flags=re.I)
     text = re.sub(r'\s+', ' ', re.sub(r'[_.+-]', ' ', re.sub(r'@\w+', ' ', name or ''))).strip()
     clean = re.sub(r'\s+', ' ', JUNK.sub(' ', text)).strip()
     text = clean or text
