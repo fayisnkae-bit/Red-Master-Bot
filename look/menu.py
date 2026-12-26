@@ -8,18 +8,20 @@ from .ui import Refused, _call
 
 logger = logging.getLogger(__name__)
 PICTURE = Path(__file__).parent.parent / 'about' / 'bot.jpg'
-WEBSITE = ('website', '📺 Open Movies Website 🍿')
-START = ('start', '🏠 Start – check if I am alive')
-SEARCH = ('search', '🔍 Search movies and series')
-STATUS = ('status', '📊 Status – total files and users')
-MY_LIST = ('mylist', '📋 My list – films you saved')
 
 
 def bold(words):
-    """Telegram does not allow bold text in a description, so these are bold letters of their own."""
+    """Telegram does not allow bold text in a description or in the menu, so these are bold letters of their own."""
     return ''.join(chr(0x1D5D4 + ord(x) - 65) if 'A' <= x <= 'Z' else chr(0x1D5EE + ord(x) - 97) if 'a' <= x <= 'z' else
                    chr(0x1D7EC + ord(x) - 48) if '0' <= x <= '9' else x for x in words)
 
+
+# (command, what the menu says)
+WEBSITE = ('website', bold('📺 Open Movies Website 🍿'))
+START = ('start', bold("🧐 Check if I'm alive"))
+SEARCH = ('search', bold('🔍 Search movies and series'))
+STATUS = ('status', bold('📊 Total files and users'))
+MY_LIST = ('mylist', bold('📋 My saved films'))
 
 # People see this before they press Start. At most 512 letters, and a bold letter counts as two.
 DESCRIPTION = bold('''🎬 MASTER 4.0 🎬
