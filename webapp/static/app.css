@@ -23,7 +23,7 @@ img { display: block; }
 .round { width: 46px; height: 46px; border-radius: 50%; background: #06080cb3; border: 1px solid #ffffff2e; display: grid; place-items: center; flex: none; }
 .on.round { background: var(--ice); color: #07131f; }
 header { position: absolute; top: calc(12px + var(--top)); left: 20px; right: 14px; display: flex; align-items: center; justify-content: space-between; z-index: 1; }
-.brand { font-size: min(20px, calc((100vw - 228px) / 7.9)); line-height: 1; font-weight: 700; white-space: nowrap; }
+.brand { font-size: min(20px, calc((100vw - 210px) / 7.9)); line-height: 1; font-weight: 700; white-space: nowrap; }
 .pill { min-height: 44px; border-radius: 999px; padding: 4px 16px; background: #06080cb3; border: 1px solid #ffffff2e; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .hero { position: relative; height: 430px; text-align: center; overflow: hidden; background: var(--panel); }
 .hero img { width: 100%; height: 100%; object-fit: cover; animation: drift 24s ease-in-out infinite alternate; }
@@ -178,7 +178,8 @@ section > h2 { padding: 0 20px 14px; }
 .help h2 { padding: 0; }
 .help p { margin: -6px 0 6px; }
 textarea { font: inherit; color: inherit; width: 100%; border: 0; border-radius: 14px; background: var(--soft); padding: 14px; font-size: 16px; font-weight: 500; line-height: 1.45; resize: none; }
-.tools { display: flex; align-items: center; gap: 5px; flex: none; }
+.tools { position: relative; display: flex; align-items: center; gap: 5px; flex: none; }
 .tools .round { width: 42px; height: 42px; }
 .tools .pill { min-height: 42px; padding: 4px 11px; white-space: nowrap; }
 .tools .on.round { background: var(--ice); }
+.tools .flag { position: absolute; right: 0; top: calc(100% + 8px); }
