@@ -492,33 +492,60 @@ def test_report():
     run(work)
 
 
-def test_report_message(monkeypatch):
-    import ast
-    import html
-    import logging
-    from types import SimpleNamespace
-    # Only this function: loading webapp.start needs the running bot.
-    source = (Path(__file__).parent.parent / 'webapp/start.py').read_text()
-    part = next(n for n in ast.parse(source).body if getattr(n, 'name', '') == 'reporter')
-    space = {'html': html, 'APP_ADMIN': 'boss', 'ADMINS': [1, 2], 'LOG_CHANNEL': -9, 'ParseMode': SimpleNamespace(HTML='html'), 'logger': logging.getLogger('x')}
-    exec(ast.unparse(part), space)
-    sent, blocked = [], set()
+@needs_db
+def test_report_channel():
+    asyncio.set_event_loop(asyncio.new_event_loop())     # Pyrogram needs one while it loads
+    pytest.importorskip('pyrogram')
+    from types import SimpleNamespace as N
+    from pyrogram.enums import ChatMemberStatus, ParseMode
+    from pyrogram.parser import Parser
+    from webapp.reports import buttons, changed, is_admin, message, reporter, runs_channel
 
-    class Bot:
-        async def send_message(self, chat, text, **more):
-            if chat in blocked:
-                raise RuntimeError
-            sent.append((chat, text))
-    person = {'id': 5, 'first_name': '<b>A', 'username': 'abc'}
-    send = space['reporter'](Bot())
-    assert asyncio.run(send(person, 'Film request', '<a href="x">hi</a>')) is True
-    assert [c for c, _ in sent] == ['boss'] and '&lt;b&gt;A' in sent[0][1] and '&lt;a href' in sent[0][1] and 'tg://user?id=5' in sent[0][1]
-    blocked.add('boss')
-    assert asyncio.run(send(person, 'x', 'y')) is True and [c for c, _ in sent[1:]] == [1, 2]
-    blocked.update({1, 2})
-    assert asyncio.run(send(person, 'x', 'y')) is True and sent[-1][0] == -9
-    blocked.add(-9)
-    assert asyncio.run(send(person, 'x', 'y')) is False
+    async def work():
+        sent, blocked = [], set()
+
+        class Bot:
+            async def send_message(self, chat_id, text, **more):
+                if chat_id in blocked:
+                    raise RuntimeError
+                sent.append((chat_id, text))
+
+            async def get_chat_member(self, chat_id, person):
+                if person == 1:
+                    raise RuntimeError
+                return N(status=ChatMemberStatus.OWNER if chat_id == -5 else ChatMemberStatus.MEMBER)
+        async with World() as w:
+            person = {'id': 5, 'first_name': '<b>A', 'username': 'abc'}
+            send = reporter(Bot(), w.db.app_settings, [1, 2], 'boss', -9)
+            assert await send(person, 'Film request', '<a href="x">hi</a>') and [c for c, _ in sent] == ['boss']
+            assert 'Report 1: Film request' in sent[0][1] and '&lt;a href' in sent[0][1] and '&lt;b&gt;A' in sent[0][1]
+            await w.db.app_settings.update_one({'_id': 'reports'}, {'$set': {'chat': -5}})
+            for stop, goes_to in ((None, [-5]), (-5, ['boss']), ('boss', [1, 2]), (1, [2]), (2, [-9])):
+                blocked.add(stop)
+                sent.clear()
+                assert await send(person, 'x', 'y') is True and [c for c, _ in sent] == goes_to
+            assert 'Report 6' in sent[0][1]
+            blocked.add(-9)
+            assert await send(person, 'x', 'y') is False
+        assert await runs_channel(Bot(), -5, [1, 2]) is True and await runs_channel(Bot(), -6, [1, 2]) is False
+
+        # Changing the status keeps the rest of the message, also after Telegram has read it.
+        async def read(text):
+            got = await Parser(N(parse_mode=ParseMode.HTML, resolve_peer=peer)).parse(text, ParseMode.HTML)
+            return got['message'], got['entities']
+
+        async def peer(user_id):
+            from pyrogram import raw
+            return raw.types.InputPeerUser(user_id=user_id, access_hash=0)
+        first = message(3, person, 'Film request', 'Film <A>\nsecond line')
+        fixed = changed(first, 'fixed', '<Admin>')
+        before, after = (await read(first))[0].split('\n'), (await read(fixed))[0].split('\n')
+        assert before[0] == '🔴 New #new' and after[0] == '🟢 Fixed #fixed · <Admin>' and before[1:] == after[1:]
+        assert changed(fixed, 'new', 'x') == first
+        assert [b.callback_data for b in buttons('new').inline_keyboard[0]] == ['report#working', 'report#fixed']
+        assert is_admin(N(id=1, username=None), [1], 'Boss') and is_admin(N(id=7, username='boss'), [1], 'Boss')
+        assert not is_admin(N(id=7, username=None), [1], '') and not is_admin(None, [1], 'Boss')
+    run(work)
 
 
 @needs_db
