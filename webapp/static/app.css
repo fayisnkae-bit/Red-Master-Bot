@@ -167,3 +167,9 @@ section > h2 { padding: 0 20px 14px; }
 .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 20px 0 10px; }
 .stand { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; overflow-wrap: anywhere; }
 .stand div { width: 100%; border-radius: 12px 12px 0 0; background: linear-gradient(#ffffff2b, #ffffff0a); display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+/* Most saved this week */
+.ranks { gap: 6px; }
+.rank { flex: none; display: flex; align-items: flex-end; }
+.rank .number { min-width: 58px; text-align: right; font: 700 118px/.92 Oswald, sans-serif; letter-spacing: -.04em; color: var(--bg); -webkit-text-stroke: 2px #8d99ab; }
+.rank .art { width: 118px; margin-left: -4px; border-radius: 10px; }
+.rank .art b { font-size: 18px; }

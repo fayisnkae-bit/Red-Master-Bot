@@ -1,6 +1,6 @@
 """The app's film list. It follows the bot's indexed files and adds film details.
 
-Only `app_films`, `app_users`, `app_settings`, `app_images`, `app_plays` and `app_votes` are written here. The bot's own collections are only read.
+Only `app_films`, `app_users`, `app_settings`, `app_images`, `app_saves`, `app_plays` and `app_votes` are written here. The bot's own collections are only read.
 """
 import asyncio
 import base64
@@ -75,7 +75,7 @@ def picture(data):
 class Films:
     def __init__(self, db, sources, tmdb=None):
         self.films_col, self.users, self.settings_col = db.app_films, db.app_users, db.app_settings
-        self.db, self.images = db, db.app_images
+        self.db, self.images, self.saves = db, db.app_images, db.app_saves
         self.sources = sources  # the bot's file collections
         self.tmdb = tmdb
         self.films = {}
@@ -327,6 +327,20 @@ class Films:
     async def save(self, user_id, film_id, on):
         change = {'$addToSet': {'saved': film_id}} if on else {'$pull': {'saved': film_id}}
         await self.users.update_one({'_id': user_id}, change, upsert=True)
+        # One row for each save, with its time, to know what was saved most this week.
+        row = {'_id': f'{user_id}:{film_id}'}
+        if on:
+            await self.saves.update_one(row, {'$setOnInsert': {'film': film_id, 'at': time.time()}}, upsert=True)
+        else:
+            await self.saves.delete_one(row)
+
+    async def most_saved(self):
+        rows = await self.saves.aggregate([
+            {'$match': {'at': {'$gt': time.time() - WEEK}}},
+            {'$group': {'_id': '$film', 'n': {'$sum': 1}, 'at': {'$max': '$at'}}},
+            {'$sort': {'n': -1, 'at': -1}}, {'$limit': 50}]).to_list(None)
+        found = [self.visible(r['_id']) for r in rows]
+        return [self.card(f) for f in found if f][:10]
 
     # What admins do
 

@@ -418,6 +418,30 @@ def test_vote_and_pick(monkeypatch):
 
 
 @needs_db
+def test_most_saved():
+    async def work():
+        async with World(auto=True) as w:
+            for n in 'ABC':
+                await w.add(n, f'Film {n} 2026 720p mkv')
+            await w.films.sync()
+            a, b, c = sorted(w.films.films, key=lambda i: w.films.films[i]['title'])
+            async def top():
+                return [f['id'] for f in (await w.ask('home'))['top']]
+            assert await top() == []
+            for user, film in ((5, a), (5, a), (5, a), (5, b), (6, b), (6, c), (7, c), (8, c)):     # A three times by one person is one
+                await w.ask('save', {'id': film, 'on': True}, user=user)
+            assert await top() == [c, b, a]
+            for user in (6, 7):
+                await w.ask('save', {'id': c, 'on': False}, user=user)
+            assert (await top())[0] == b
+            await w.db.app_saves.update_many({'film': b}, {'$set': {'at': time.time() - 8 * 86400}})   # last week's saves
+            assert b not in await top()
+            await w.films.set_state(c, 'hidden')
+            assert await top() == [a]
+    run(work)
+
+
+@needs_db
 def test_many_files_need_no_approval():
     async def work():
         async with World(auto=True) as w:
