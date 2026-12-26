@@ -5,6 +5,8 @@ from difflib import SequenceMatcher
 LANGS = {
     'ml': ('malayalam', 'mal'), 'hi': ('hindi', 'hin'), 'kn': ('kannada', 'kan'),
     'te': ('telugu', 'tel'), 'en': ('english', 'eng'), 'ta': ('tamil', 'tam'),
+    'bn': ('bengali', 'bangla'), 'mr': ('marathi',), 'pa': ('punjabi',),
+    'ko': ('korean', 'kor'), 'ja': ('japanese', 'jpn'), 'zh': ('chinese',),
 }
 WORD_TO_LANG = {word: code for code, words in LANGS.items() for word in words}
 QUALITY = re.compile(r'\b(2160|1440|1080|720|576|540|480|360|240)\s?p\b', re.I)
@@ -12,11 +14,14 @@ FOUR_K = re.compile(r'\b(4k|uhd)\b', re.I)
 YEAR = re.compile(r'\b(19\d\d|20[0-4]\d)\b')
 SERIES = re.compile(r'\b(s\d{1,2}\s?(e|ep)\s?\d{1,3}|s\d{1,2}|season\s?\d+|episode\s?\d+|ep\s?\d+)\b', re.I)
 VIDEO_EXT = re.compile(r'\b(mkv|mp4|avi|mov|webm|m4v|ts)$', re.I)
+# "Malayalam 720p English Subtitles" is a Malayalam film. In "Hindi ESubs" the film is in Hindi.
+SUBTITLES = re.compile(r'\b(?:' + '|'.join(WORD_TO_LANG) + r')\s+sub(?:s|title|titles|bed)?\b', re.I)
+BRACKETS = re.compile(r'\[([^\]]*)\]|\{([^}]*)\}')
 # The film's name ends where the first of these starts.
 STOP = re.compile(
     r'\b(web ?dl|web ?rip|web|hdrip|hdtv|blu ?ray|brrip|bdrip|dvd ?rip|dvd|dvdscr|hdcam|cam ?rip|hdts|predvd|pre dvd|'
     r'x ?26[45]|h ?26[45]|hevc|avc|10 ?bit|aac|ddp?|dts|atmos|esubs?|msubs?|subs?|untouched|proper|repack|remastered|'
-    r'true|uncut|org|original|multi|dual|audio|hq|hdr|sdr|nf|amzn|dsnp|hs|zee5|mkv|mp4|avi|mov|webm|m4v)\b', re.I)
+    r'true|uncut|org|original|multi|dual|dubbed|dubb|dub|audio|hq|hdr|sdr|nf|amzn|dsnp|hs|zee5|mkv|mp4|avi|mov|webm|m4v)\b', re.I)
 JUNK = re.compile(r'\[[^\]]*\]|\{[^}]*\}|https?\s*:\S*|\bt me\b\s*\S*|@\w+|\bwww\b\s+\S+\s+(com|org|net|in|me|to|cc|lol|pm)\b', re.I)
 CAMERA = re.compile(r'^(vid|img|video|whatsapp|screen ?record\w*|document|file|movie)\b(\s*(wa)?\d+)*$', re.I)
 
@@ -40,11 +45,18 @@ def is_video(name, mime, kind):
     return kind == 'video' or (mime or '').startswith('video/') or bool(VIDEO_EXT.search((name or '').strip()))
 
 
+def languages(text):
+    text = SUBTITLES.sub(lambda m: ' ' * len(m.group()), text).lower()
+    return [(m.start(), WORD_TO_LANG[m.group()]) for m in re.finditer(r'[a-z]+', text) if m.group() in WORD_TO_LANG]
+
+
 def parse(name, caption=''):
     # The bot saves "@Some_channel" as "@Some channel". The caption often still has the full tag.
     for tag in re.findall(r'@\w+', caption or ''):
         name = re.sub(re.escape(tag.replace('_', ' ')) + r'(?!\w)', ' ', name or '', flags=re.I)
     text = re.sub(r'\s+', ' ', re.sub(r'[_.+-]', ' ', re.sub(r'@\w+', ' ', name or ''))).strip()
+    # "Leo 2023 [Tamil + Hindi]". Brackets at the start hold a channel's name, such as "[Tamil Films]".
+    boxed = [code for m in BRACKETS.finditer(text) if m.start() for _, code in languages(m.group(1) or m.group(2) or '')]
     clean = re.sub(r'\s+', ' ', JUNK.sub(' ', text)).strip()
     text = clean or text
     quality = QUALITY.search(text)
@@ -64,22 +76,22 @@ def parse(name, caption=''):
             ends.append(found.start())
     head = min(ends)
 
-    langs = []
-    for word in re.finditer(r'[a-z]+', flat.lower()):
-        code = WORD_TO_LANG.get(word.group())
-        # Short forms such as "mal" or "tel" count only after the name. "The English Teacher" is a name.
-        if code and (word.start() >= head):
-            if code not in langs:
-                langs.append(code)
-    title = flat[:head]
-    if not year:
-        # "Highland Road Malayalam 720p": with no year, a language at the end is not part of the name.
-        words = title.split()
-        while len(words) > 1 and words[-1].lower() in WORD_TO_LANG:
-            code = WORD_TO_LANG[words.pop().lower()]
-            if code not in langs:
-                langs.append(code)
-        title = ' '.join(words)
+    # Short forms such as "mal" or "tel" count only after the name. "The English Teacher" is a name.
+    langs = [code for start, code in languages(flat) if start >= head]
+    # A language at the end is not part of the name: "Highland Road Malayalam 720p", "Leo Tamil & Hindi 2023".
+    # Right before the year, English stays: "Johnny English 2003".
+    words, before = flat[:head].split(), []
+    at_year = year and head == year.start()
+    while len(words) > 1:
+        word = words[-1].lower().strip('&|,/')
+        code = WORD_TO_LANG.get(word)
+        if (word and not code) or (not word and not before) or (code == 'en' and at_year and not before):
+            break
+        words.pop()
+        if code:
+            before.insert(0, code)
+    title = ' '.join(words)
+    langs = list(dict.fromkeys(before + langs + boxed))
     title = re.sub(r'\s+', ' ', title).strip(' -–|,:')
     series = bool(SERIES.search(flat))
     good = bool(re.search(r'[^\W\d_]', title) or (title and year)) and not CAMERA.match(title)

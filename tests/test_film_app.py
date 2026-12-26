@@ -37,6 +37,18 @@ def signed(user_id=5, token=TOKEN, age=0, **more):
     ('Blade Runner 2049 2017 4K', 'Blade Runner 2049', 2017, '2160p', [], True),
     ('The English Teacher 2013 480p', 'The English Teacher', 2013, '480p', [], True),
     ('Golden Sand Hindi 720p', 'Golden Sand', None, '720p', ['hi'], True),
+    ('Leo 2023 [Tamil + Telugu + Hindi] 1080p mkv', 'Leo', 2023, '1080p', ['ta', 'te', 'hi'], True),
+    ('[Tamil Films] Leo 2023 Malayalam 720p', 'Leo', 2023, '720p', ['ml'], True),
+    ('Leo (Tamil) (2023) 720p', 'Leo', 2023, '720p', ['ta'], True),
+    ('Leo Tamil & Hindi 2023 720p', 'Leo', 2023, '720p', ['ta', 'hi'], True),
+    ('Leo Hindi Dubbed 720p', 'Leo', None, '720p', ['hi'], True),
+    ('Leo English Dubbed 2023 480p', 'Leo', 2023, '480p', ['en'], True),
+    ('Leo 2023 Tamil 720p ESub', 'Leo', 2023, '720p', ['ta'], True),
+    ('Leo 2023 720p Tamil ESubs', 'Leo', 2023, '720p', ['ta'], True),
+    ('Leo 2023 Malayalam 720p English Subtitles', 'Leo', 2023, '720p', ['ml'], True),
+    ('Johnny English 2003 Hindi 720p', 'Johnny English', 2003, '720p', ['hi'], True),
+    ('Big Ben 720p', 'Big Ben', None, '720p', [], True),
+    ('Love & 2023 720p', 'Love &', 2023, '720p', [], True),
     ('VID 20261226 WA0001 mp4', 'VID 20261226 WA0001', None, '', [], False),
     ('Dark S01E02 720p mkv', 'Dark', None, '720p', [], False),
     ('', '', None, '', [], False),
@@ -285,6 +297,27 @@ def test_details_and_auto():
             await w.films.sync()
             await w.films.look_up()
             assert next(iter(w.films.films.values()))['looked'] is False   # asked again next time
+    run(work)
+
+
+@needs_db
+def test_dubbed_files():
+    async def work():
+        async with World(auto=True) as w:
+            for i, name in enumerate(('Leo 2023 1080p mkv', 'Leo 2023 Hindi Dubbed 720p mkv', 'Leo Malayalam 2023 480p mkv', 'Leo 2023 [Tamil + Telugu] 720p mkv')):
+                await w.add(f'l{i}', name)
+            await w.films.sync()
+            film, = w.films.films.values()
+            await w.films._put(film, lang='en')                          # the original language
+            page = await w.ask('film', {'id': film['_id'], 'lang': 'en'})
+            assert page['langs'][0] == 'en' and set(page['langs']) == {'en', 'hi', 'ml', 'ta', 'te'}
+            assert sorted(f['langs'] for f in page['files']) == [['en'], ['hi'], ['ml'], ['ta', 'te']]
+            assert len((await w.ask('search', {'lang': 'hi'}))['films']) == 1
+            for f in film['files']:                                       # as an older reader stored them
+                f['langs'] = []
+            w.films.reader, w.films.counts = 2, None                      # and the bot restarted
+            await w.films.sync()
+            assert [f['langs'] for f in film['files']] == [[], ['hi'], ['ml'], ['ta', 'te']]
     run(work)
 
 

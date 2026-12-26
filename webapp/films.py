@@ -12,13 +12,14 @@ import secrets
 import time
 from datetime import datetime
 import pytz
-from .parse import alike, film_key, is_video, norm, parse
+from .parse import LANGS, alike, film_key, is_video, norm, parse
 
 logger = logging.getLogger(__name__)
 SHOWN, WAITING, CHECK, HIDDEN = 'shown', 'waiting', 'check', 'hidden'
 STATES = (SHOWN, WAITING, CHECK, HIDDEN)
 APP_LANGS = ('en', 'ml', 'hi', 'kn', 'te')
-READER = 2  # Raise this when parse() changes, so names it already read are read again.
+ALL_LANGS = (*APP_LANGS, *(x for x in LANGS if x not in APP_LANGS))
+READER = 3  # Raise this when parse() changes, so names it already read are read again.
 MAX_PICTURE = 400_000
 WEEK = 7 * 24 * 3600
 YOUTUBE = re.compile(r'(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^#]*&)?v=|embed/|shorts/|live/))([\w-]{11})(?![\w-])')
@@ -155,6 +156,12 @@ class Films:
     async def _read_again(self, rows):
         """Correct names that an older parse() read. Films an admin edited, or TMDB knows, stay as they are."""
         for film in list(self.films.values()):
+            files = []
+            for f in film['files']:
+                got = parse(rows[f['id']].get('file_name') or '', rows[f['id']].get('caption')) if f['id'] in rows else None
+                files.append({**f, 'q': got['quality'], 'langs': got['langs']} if got else f)
+            if files != film['files']:
+                await self._put(film, files=files)
             row = rows.get(film['files'][0]['id']) if film['files'] else None
             if not row or film['manual'] or film['info']:
                 continue
@@ -246,9 +253,14 @@ class Films:
         return film['title'] if film['manual'] or not film['info'] else film['info']['title'] or film['title']
 
     def langs(self, film):
-        spoken = [x for f in film['files'] for x in f['langs']]
-        found = ([film['lang']] if film['lang'] else []) + spoken or [film['info'].get('lang')]
-        return [x for x in dict.fromkeys(found) if x]
+        first = self.original(film)
+        spoken = [x for f in film['files'] for x in f['langs'] or [first]] or [first]
+        found = [x for x in dict.fromkeys(spoken) if x]
+        return sorted(found, key=lambda x: x != first)
+
+    @staticmethod
+    def original(film):
+        return film['lang'] or film['info'].get('lang') or ''
 
     def card(self, film):
         info, (cinema, ott) = film['info'], self.dates(film)
@@ -263,7 +275,7 @@ class Films:
         files = sorted(film['files'], key=lambda f: (int(f['q'][:-1]) if f['q'] else 9999, f['size'])) if film['getfile'] else []
         return {**self.card(film), 'story': story.get(lang) or story.get('en', ''), 'cast': info.get('cast', []),
                 'scenes': info.get('scenes', []),
-                'files': [{'id': short(f['id']), 'q': f['q'], 'langs': f['langs'], 'size': f['size']} for f in files]}
+                'files': [{'id': short(f['id']), 'q': f['q'], 'langs': f['langs'] or [x for x in [self.original(film)] if x], 'size': f['size']} for f in files]}
 
     def shown(self):
         return sorted((f for f in self.films.values() if self.is_shown(f)), key=lambda f: -f['added'])
@@ -285,12 +297,12 @@ class Films:
         return {'hero': self.card(hero) if hero else None, 'week': [self.card(f) for f in week],
                 'ott': [self.card(f) for f in coming(1)], 'cinema': [self.card(f) for f in coming(0)],
                 'more': [self.card(f) for f in rest],
-                'langs': [x for x in (*APP_LANGS, 'ta') if any(x in self.langs(f) for f in films)]}
+                'langs': [x for x in ALL_LANGS if any(x in self.langs(f) for f in films)]}
 
     def search(self, query='', genre=0, lang=''):
         films = self.shown()
         genres = sorted({g for f in films for g in f['info'].get('genres', [])})
-        langs = [x for x in (*APP_LANGS, 'ta') if any(x in self.langs(f) for f in films)]
+        langs = [x for x in ALL_LANGS if any(x in self.langs(f) for f in films)]
         q = norm(query)
         pool = [f for f in films if (not genre or genre in f['info'].get('genres', [])) and (not lang or lang in self.langs(f))]
         found, close = pool, False
@@ -368,7 +380,7 @@ class Films:
         if cinema and ott and ott < cinema:
             raise Problem('The OTT date is before the cinema date.')
         body = picture(data['poster']) if data.get('poster') else None
-        lang = data.get('lang') if data.get('lang') in (*APP_LANGS, 'ta') else ''
+        lang = data.get('lang') if data.get('lang') in ALL_LANGS else ''
         info, tmdb_id = None, data.get('tmdb')
         old = self._need(data['id']) if data.get('id') else None
         if self.tmdb and tmdb_id and (not old or old['info'].get('tmdb') != tmdb_id):
