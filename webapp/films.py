@@ -1,0 +1,348 @@
+"""The app's film list. It follows the bot's indexed files and adds film details.
+
+Only `app_films`, `app_users` and `app_settings` are written here. The bot's own collections are only read.
+"""
+import asyncio
+import hashlib
+import logging
+import re
+import secrets
+import time
+from datetime import datetime
+import pytz
+from .parse import alike, film_key, is_video, norm, parse
+
+logger = logging.getLogger(__name__)
+SHOWN, WAITING, CHECK, HIDDEN = 'shown', 'waiting', 'check', 'hidden'
+STATES = (SHOWN, WAITING, CHECK, HIDDEN)
+APP_LANGS = ('en', 'ml', 'hi', 'kn', 'te')
+WEEK = 7 * 24 * 3600
+YOUTUBE = re.compile(r'(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^#]*&)?v=|embed/|shorts/|live/))([\w-]{11})(?![\w-])')
+
+
+class Problem(Exception):
+    """Something the person can fix. The text is shown to them."""
+
+
+def today():
+    return datetime.now(pytz.timezone('Asia/Kolkata')).strftime('%Y-%m-%d')
+
+
+def short(file_id):
+    return hashlib.sha256(file_id.encode()).hexdigest()[:16]
+
+
+def youtube_id(link):
+    link = (link or '').strip()
+    if not link:
+        return ''
+    found = YOUTUBE.search(link)
+    if found:
+        return found.group(1)
+    if re.fullmatch(r'[\w-]{11}', link):
+        return link
+    raise Problem('That trailer link is not a YouTube link.')
+
+
+def day(value):
+    value = (value or '').strip()
+    if value:
+        try:
+            datetime.strptime(value, '%Y-%m-%d')
+        except ValueError:
+            raise Problem('Write the date as year-month-day.')
+    return value
+
+
+class Films:
+    def __init__(self, db, sources, tmdb=None):
+        self.films_col, self.users, self.settings_col = db.app_films, db.app_users, db.app_settings
+        self.sources = sources  # the bot's file collections
+        self.tmdb = tmdb
+        self.films = {}
+        self.auto = False
+        self.lock = asyncio.Lock()
+        self.counts = None
+
+    async def load(self):
+        self.films = {f['_id']: f async for f in self.films_col.find({})}
+        saved = await self.settings_col.find_one({'_id': 'app'}) or {}
+        self.auto = bool(saved.get('auto'))
+
+    async def run(self, every=60):
+        while True:
+            try:
+                await self.sync()
+                await self.look_up()
+            except Exception:
+                logger.exception('App film list: this round failed')
+            await asyncio.sleep(every)
+
+    # Following the indexed files
+
+    async def sync(self):
+        counts = [await c.estimated_document_count() for c in self.sources]
+        newest = [await c.find_one({}, {'_id': 1}, sort=[('$natural', -1)]) for c in self.sources]
+        mark = (counts, newest)
+        if mark == self.counts:
+            return
+        rows = {}
+        for source in self.sources:
+            async for row in source.find({}, {'file_name': 1, 'file_size': 1, 'mime_type': 1, 'file_type': 1}):
+                rows.setdefault(row['_id'], row)
+        async with self.lock:
+            known = {}
+            for film in list(self.films.values()):
+                keep = [x for x in film['files'] if x['id'] in rows]
+                if len(keep) != len(film['files']):
+                    if keep or film.get('manual') or film['state'] in (SHOWN, HIDDEN):
+                        await self._put(film, files=keep)
+                    else:
+                        await self._drop(film)
+                        continue
+                known.update((x['id'], film) for x in keep)
+            by_key = {k: f for f in self.films.values() for k in f['keys']}
+            for file_id, row in rows.items():
+                name = row.get('file_name') or ''
+                if file_id in known or not is_video(name, row.get('mime_type'), row.get('file_type')):
+                    continue
+                await self._add_file(by_key, file_id, name, row.get('file_size') or 0)
+        self.counts = mark
+
+    async def _add_file(self, by_key, file_id, name, size):
+        got = parse(name)
+        entry = {'id': file_id, 'q': got['quality'], 'langs': got['langs'], 'size': size, 'name': name}
+        # Unclear names never join each other: each one waits for an admin.
+        key = film_key(got['title'], got['year']) if got['clear'] else 'file:' + short(file_id)
+        film = by_key.get(key)
+        if film:
+            await self._put(film, files=film['files'] + [entry])
+            return
+        film = self.blank(title=got['title'] or name, year=got['year'], keys=[key], files=[entry],
+                          state=WAITING if got['clear'] else CHECK)
+        by_key[key] = film
+        self.films[film['_id']] = film
+        await self.films_col.insert_one(dict(film))
+
+    @staticmethod
+    def blank(**fields):
+        return {'_id': secrets.token_hex(6), 'title': '', 'year': None, 'keys': [], 'files': [], 'state': WAITING,
+                'getfile': True, 'tonight': False, 'manual': False, 'looked': False, 'info': {}, 'lang': '',
+                'trailer': '', 'cinema': '', 'ott': '', 'added': time.time(), **fields}
+
+    async def _put(self, film, **fields):
+        await self.films_col.update_one({'_id': film['_id']}, {'$set': fields})
+        film.update(fields)
+
+    async def _drop(self, film):
+        await self.films_col.delete_one({'_id': film['_id']})
+        self.films.pop(film['_id'], None)
+
+    async def look_up(self):
+        """Ask TMDB about films it has not been asked about yet."""
+        if not self.tmdb:
+            return  # Names alone are not enough to show a film to everyone, so an admin decides.
+        failed = 0
+        for film in [f for f in self.films.values() if not f['looked'] and f['state'] != CHECK]:
+            try:
+                info = await self._find(film)
+            except Exception as e:
+                logger.warning(f'Film details could not be read: {type(e).__name__} {e if isinstance(e, RuntimeError) else ""}')
+                failed += 1
+                if failed == 3:
+                    return
+                continue
+            async with self.lock:
+                if film['_id'] not in self.films or film['looked']:
+                    continue
+                twin = next((f for f in self.films.values() if info and f is not film and f['info'].get('tmdb') == info['tmdb']), None)
+                if twin:
+                    # The same film under two spellings.
+                    await self._put(twin, keys=list(dict.fromkeys(twin['keys'] + film['keys'])), files=twin['files'] + film['files'])
+                    await self._drop(film)
+                    continue
+                fields = {'looked': True, 'info': info}
+                if film['state'] == WAITING:
+                    fields['state'] = (SHOWN if self.auto else WAITING) if info else CHECK
+                await self._put(film, **fields)
+            await asyncio.sleep(0.1)
+
+    async def _find(self, film):
+        langs = {x for f in film['files'] for x in f['langs']}
+        found = await self.tmdb.match(film['title'], film['year'], langs)
+        return (await self.tmdb.details(found) or {}) if found else {}
+
+    # What people see
+
+    def dates(self, film):
+        return film['cinema'] or film['info'].get('cinema', ''), film['ott'] or film['info'].get('ott', '')
+
+    def title(self, film):
+        return film['title'] if film['manual'] or not film['info'] else film['info']['title'] or film['title']
+
+    def langs(self, film):
+        spoken = [x for f in film['files'] for x in f['langs']]
+        found = ([film['lang']] if film['lang'] else []) + spoken or [film['info'].get('lang')]
+        return [x for x in dict.fromkeys(found) if x]
+
+    def card(self, film):
+        info, (cinema, ott) = film['info'], self.dates(film)
+        return {'id': film['_id'], 'title': self.title(film), 'year': film['year'] or info.get('year'), 'langs': self.langs(film),
+                'poster': info.get('poster', ''), 'backdrop': info.get('backdrop', ''), 'rating': info.get('rating', 0),
+                'genres': info.get('genres', []), 'runtime': info.get('runtime', 0), 'cinema': cinema, 'ott': ott,
+                'trailer': film['trailer'] or info.get('trailer', ''), 'ready': bool(film['files'] and film['getfile'])}
+
+    def page(self, film, lang):
+        info = film['info']
+        story = info.get('story', {})
+        files = sorted(film['files'], key=lambda f: (int(f['q'][:-1]) if f['q'] else 9999, f['size'])) if film['getfile'] else []
+        return {**self.card(film), 'story': story.get(lang) or story.get('en', ''), 'cast': info.get('cast', []),
+                'scenes': info.get('scenes', []),
+                'files': [{'id': short(f['id']), 'q': f['q'], 'langs': f['langs'], 'size': f['size']} for f in files]}
+
+    def shown(self):
+        return sorted((f for f in self.films.values() if self.is_shown(f)), key=lambda f: -f['added'])
+
+    @staticmethod
+    def is_shown(film):
+        # A film whose files were all removed from the bot leaves the app, unless an admin added it by hand.
+        return film['state'] == SHOWN and bool(film['files'] or film['manual'])
+
+    def home(self):
+        films, now = self.shown(), today()
+        ready = [f for f in films if f['files']]
+        hero = next((f for f in films if f['tonight']), None) or next((f for f in ready if f['info'].get('backdrop')), None) \
+            or (ready or films or [None])[0]
+        week = [f for f in ready if time.time() - f['added'] < WEEK][:15]
+        def coming(i):
+            return sorted((f for f in films if self.dates(f)[i] >= now), key=lambda f: self.dates(f)[i])[:15]
+        rest = [f for f in ready if f not in week][:30]
+        return {'hero': self.card(hero) if hero else None, 'week': [self.card(f) for f in week],
+                'ott': [self.card(f) for f in coming(1)], 'cinema': [self.card(f) for f in coming(0)],
+                'more': [self.card(f) for f in rest],
+                'langs': [x for x in (*APP_LANGS, 'ta') if any(x in self.langs(f) for f in films)]}
+
+    def search(self, query='', genre=0, lang=''):
+        films = self.shown()
+        genres = sorted({g for f in films for g in f['info'].get('genres', [])})
+        langs = [x for x in (*APP_LANGS, 'ta') if any(x in self.langs(f) for f in films)]
+        q = norm(query)
+        pool = [f for f in films if (not genre or genre in f['info'].get('genres', [])) and (not lang or lang in self.langs(f))]
+        found, close = pool, False
+        if q:
+            found = [f for f in pool if q in norm(self.title(f)) or q in norm(f['title'])]
+            if not found and len(q) > 2:
+                def score(f):
+                    names = [self.title(f), f['title'], *self.title(f).split()]
+                    return max(alike(query, n) for n in names if len(norm(n)) > 2 or n == names[0])
+                ranked = sorted(((score(f), f) for f in films), key=lambda x: -x[0])
+                found = [f for s, f in ranked if s >= 0.65][:4]
+                close = bool(found)
+        return {'films': [self.card(f) for f in found[:60]], 'close': close, 'genres': genres, 'langs': langs}
+
+    def visible(self, film_id):
+        film = self.films.get(film_id) if isinstance(film_id, str) else None
+        return film if film and self.is_shown(film) else None
+
+    async def saved(self, user_id):
+        return (await self.users.find_one({'_id': user_id}) or {}).get('saved', [])
+
+    async def save(self, user_id, film_id, on):
+        change = {'$addToSet': {'saved': film_id}} if on else {'$pull': {'saved': film_id}}
+        await self.users.update_one({'_id': user_id}, change, upsert=True)
+
+    # What admins do
+
+    def admin_row(self, film):
+        cinema, ott = self.dates(film)
+        return {**self.card(film), 'state': film['state'], 'tonight': film['tonight'], 'getfile': film['getfile'],
+                'trailerLink': film['trailer'] and f"https://youtu.be/{film['trailer']}", 'lang': film['lang'], 'myCinema': film['cinema'],
+                'myOtt': film['ott'], 'cinema': cinema, 'ott': ott, 'tmdb': film['info'].get('tmdb'),
+                'files': [{'name': f['name'], 'q': f['q'], 'size': f['size']} for f in film['files']]}
+
+    def admin_list(self, state='', query=''):
+        films = sorted(self.films.values(), key=lambda f: -f['added'])
+        counts = {s: sum(f['state'] == s for f in films) for s in STATES}
+        q = norm(query)
+        found = [f for f in films if (not state or f['state'] == state) and (not q or q in norm(self.title(f)) or q in norm(f['title']))]
+        return {'films': [self.admin_row(f) for f in found[:100]], 'total': len(found), 'counts': counts, 'auto': self.auto,
+                'tmdb': bool(self.tmdb)}
+
+    async def set_auto(self, on):
+        await self.settings_col.update_one({'_id': 'app'}, {'$set': {'auto': bool(on)}}, upsert=True)
+        self.auto = bool(on)
+
+    async def set_state(self, film_id, state):
+        async with self.lock:
+            film = self._need(film_id)
+            if state not in (SHOWN, HIDDEN):
+                raise Problem('Choose Show or Hide.')
+            await self._put(film, state=state, **({'tonight': False} if state == HIDDEN else {}))
+        return self.admin_row(film)
+
+    def _need(self, film_id):
+        film = self.films.get(film_id) if isinstance(film_id, str) else None
+        if not film:
+            raise Problem('This film is not in the list any more.')
+        return film
+
+    async def edit(self, data):
+        title = str(data.get('title') or '').strip()[:120]
+        if not norm(title):
+            raise Problem('Type the film name first.')
+        year = str(data.get('year') or '').strip()
+        if year and not re.fullmatch(r'(19|20)\d\d', year):
+            raise Problem('Write the year with four numbers, like 2027.')
+        cinema, ott, trailer = day(data.get('cinema')), day(data.get('ott')), youtube_id(data.get('trailer'))
+        if cinema and ott and ott < cinema:
+            raise Problem('The OTT date is before the cinema date.')
+        lang = data.get('lang') if data.get('lang') in (*APP_LANGS, 'ta') else ''
+        info, tmdb_id = None, data.get('tmdb')
+        old = self._need(data['id']) if data.get('id') else None
+        if self.tmdb and tmdb_id and (not old or old['info'].get('tmdb') != tmdb_id):
+            info = await self.tmdb.details(int(tmdb_id))
+        elif self.tmdb and not tmdb_id and not data.get('noinfo') and not (old and old['info']):
+            info = await self._find({'title': title, 'year': int(year) if year else None, 'files': old['files'] if old else []}) or None
+        async with self.lock:
+            film = self._need(data['id']) if data.get('id') else None
+            key = film_key(title, int(year) if year else None)
+            other = next((f for f in self.films.values() if key in f['keys'] and f is not film), None)
+            if other and not film:
+                raise Problem('This film is already in the list.')
+            fields = {'title': title, 'year': int(year) if year else None, 'lang': lang, 'cinema': cinema, 'ott': ott, 'trailer': trailer,
+                      'state': SHOWN if data.get('show') else HIDDEN, 'getfile': bool(data.get('getfile')),
+                      'tonight': bool(data.get('tonight') and data.get('show')), 'manual': True}
+            if info is not None:
+                fields.update(info=info, looked=True)
+            elif data.get('noinfo'):
+                fields.update(info={}, looked=True)
+            else:
+                fields['looked'] = True
+            if film and other:
+                # The corrected name belongs to a film that is already here: put the files together.
+                fields.update(keys=list(dict.fromkeys(film['keys'] + other['keys'])), files=film['files'] + other['files'],
+                              added=max(film['added'], other['added']))
+                if not film['info'] and info is None:
+                    fields['info'] = other['info']
+            elif film:
+                fields['keys'] = list(dict.fromkeys(film['keys'] + [key]))
+            if film:
+                await self._put(film, **fields)
+                if other:
+                    await self._drop(other)
+            else:
+                film = self.blank(keys=[key], **fields)
+                self.films[film['_id']] = film
+                await self.films_col.insert_one(dict(film))
+            if film['tonight']:
+                for f in self.films.values():
+                    if f['tonight'] and f is not film:
+                        await self._put(f, tonight=False)
+        return self.admin_row(film)
+
+    async def remove(self, film_id):
+        async with self.lock:
+            film = self._need(film_id)
+            if film['files']:
+                raise Problem('This film has files in the bot. Hide it instead.')
+            await self._drop(film)

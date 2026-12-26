@@ -1,0 +1,233 @@
+const TEXT = {
+  en: {"name": "English", "home": "Home", "search": "Search", "mine": "My list", "tonight": "Tonight’s film", "see": "See film", "save": "Save", "saved": "Saved", "week": "New this week", "soon": "Coming to cinemas", "ott": "Coming to OTT", "ph": "Type a film name", "file": "Get file", "where": "Where to watch", "cast": "Cast", "all": "All", "lang": "Language", "scenes": "Scenes", "byLang": "Films by language", "done": "Done", "allLang": "All languages", "watchTr": "Watch trailer", "more": "More films", "none": "No film found", "close": "Did you mean", "empty": "New films will show here soon.", "mineEmpty": "Tap Save on any film to keep it here.", "sent": "The file is in your chat with the bot.", "openChat": "Open chat", "sending": "Sending", "slow": "You asked for many files. Try again in a few minutes.", "err": "Something went wrong. Try again.", "again": "Try again", "signin": "Open this app from the bot in Telegram.", "closed": "This app is not open yet.", "openYt": "Open in YouTube", "back": "Back", "close_": "Close", "quality": "Quality", "cinema": "Cinemas", "origin": "Original", "genres": {"28": "Action", "12": "Adventure", "16": "Animation", "35": "Comedy", "80": "Crime", "99": "Documentary", "18": "Drama", "10751": "Family", "14": "Fantasy", "36": "History", "27": "Horror", "10402": "Music", "9648": "Mystery", "10749": "Romance", "878": "Sci-fi", "53": "Thriller", "10752": "War", "37": "Western"}},
+  ml: {"name": "മലയാളം", "home": "ഹോം", "search": "തിരയൂ", "mine": "ലിസ്റ്റ്", "tonight": "ഇന്നത്തെ സിനിമ", "see": "സിനിമ കാണൂ", "save": "സേവ്", "saved": "സേവ് ചെയ്തു", "week": "ഈ ആഴ്ച പുതിയത്", "soon": "തിയേറ്ററിൽ ഉടൻ", "ott": "OTT-യിൽ ഉടൻ", "ph": "സിനിമയുടെ പേര്", "file": "ഫയൽ എടുക്കൂ", "where": "എവിടെ കാണാം", "cast": "അഭിനേതാക്കൾ", "all": "എല്ലാം", "lang": "ഭാഷ", "scenes": "രംഗങ്ങൾ", "byLang": "ഭാഷ അനുസരിച്ച്", "done": "ശരി", "allLang": "എല്ലാ ഭാഷകളും", "watchTr": "ട്രെയിലർ കാണൂ", "more": "കൂടുതൽ സിനിമകൾ", "none": "സിനിമ കണ്ടെത്തിയില്ല", "close": "ഇതാണോ ഉദ്ദേശിച്ചത്?", "empty": "പുതിയ സിനിമകൾ ഉടൻ ഇവിടെ വരും.", "mineEmpty": "സിനിമ ഇവിടെ സൂക്ഷിക്കാൻ സേവ് തൊടൂ.", "sent": "ഫയൽ ബോട്ടിന്റെ ചാറ്റിൽ എത്തി.", "openChat": "ചാറ്റ് തുറക്കൂ", "sending": "അയയ്ക്കുന്നു", "slow": "കുറെ ഫയലുകൾ എടുത്തു. കുറച്ച് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കൂ.", "err": "എന്തോ തകരാർ. വീണ്ടും ശ്രമിക്കൂ.", "again": "വീണ്ടും ശ്രമിക്കൂ", "signin": "ടെലിഗ്രാമിലെ ബോട്ടിൽ നിന്ന് ഈ ആപ്പ് തുറക്കൂ.", "closed": "ഈ ആപ്പ് ഇതുവരെ തുറന്നിട്ടില്ല.", "openYt": "YouTube-ൽ തുറക്കൂ", "back": "തിരികെ", "close_": "അടയ്ക്കൂ", "quality": "ക്വാളിറ്റി", "cinema": "തിയേറ്റർ", "origin": "ഒറിജിനൽ", "genres": {"28": "ആക്ഷൻ", "12": "സാഹസികം", "16": "ആനിമേഷൻ", "35": "കോമഡി", "80": "ക്രൈം", "99": "ഡോക്യുമെന്ററി", "18": "ഡ്രാമ", "10751": "കുടുംബം", "14": "ഫാന്റസി", "36": "ചരിത്രം", "27": "ഹൊറർ", "10402": "സംഗീതം", "9648": "മിസ്റ്ററി", "10749": "പ്രണയം", "878": "സയൻസ് ഫിക്ഷൻ", "53": "ത്രില്ലർ", "10752": "യുദ്ധം", "37": "വെസ്റ്റേൺ"}},
+  hi: {"name": "हिन्दी", "home": "होम", "search": "खोजें", "mine": "मेरी सूची", "tonight": "आज की फ़िल्म", "see": "फ़िल्म देखें", "save": "सेव करें", "saved": "सेव हो गई", "week": "इस हफ़्ते नई", "soon": "सिनेमाघरों में जल्द", "ott": "OTT पर जल्द", "ph": "फ़िल्म का नाम लिखें", "file": "फ़ाइल लें", "where": "कहाँ देखें", "cast": "कलाकार", "all": "सभी", "lang": "भाषा", "scenes": "दृश्य", "byLang": "भाषा के अनुसार", "done": "ठीक है", "allLang": "सभी भाषाएँ", "watchTr": "ट्रेलर देखें", "more": "और फ़िल्में", "none": "कोई फ़िल्म नहीं मिली", "close": "क्या आपका मतलब यह था?", "empty": "नई फ़िल्में जल्द यहाँ आएँगी।", "mineEmpty": "फ़िल्म यहाँ रखने के लिए सेव करें दबाएँ।", "sent": "फ़ाइल बॉट की चैट में आ गई है।", "openChat": "चैट खोलें", "sending": "भेज रहे हैं", "slow": "आपने बहुत सी फ़ाइलें ली हैं। कुछ मिनट बाद फिर कोशिश करें।", "err": "कुछ गड़बड़ हुई। फिर कोशिश करें।", "again": "फिर कोशिश करें", "signin": "यह ऐप टेलीग्राम में बॉट से खोलें।", "closed": "यह ऐप अभी शुरू नहीं हुआ है।", "openYt": "YouTube में खोलें", "back": "वापस", "close_": "बंद करें", "quality": "क्वालिटी", "cinema": "सिनेमाघर", "origin": "ओरिजिनल", "genres": {"28": "एक्शन", "12": "रोमांच", "16": "एनिमेशन", "35": "कॉमेडी", "80": "क्राइम", "99": "डॉक्यूमेंट्री", "18": "ड्रामा", "10751": "पारिवारिक", "14": "फ़ैंटेसी", "36": "इतिहास", "27": "हॉरर", "10402": "संगीत", "9648": "रहस्य", "10749": "रोमांस", "878": "साइंस फ़िक्शन", "53": "थ्रिलर", "10752": "युद्ध", "37": "वेस्टर्न"}},
+  kn: {"name": "ಕನ್ನಡ", "home": "ಹೋಮ್", "search": "ಹುಡುಕಿ", "mine": "ನನ್ನ ಪಟ್ಟಿ", "tonight": "ಇಂದಿನ ಸಿನಿಮಾ", "see": "ಸಿನಿಮಾ ನೋಡಿ", "save": "ಉಳಿಸಿ", "saved": "ಉಳಿಸಲಾಗಿದೆ", "week": "ಈ ವಾರ ಹೊಸದು", "soon": "ಚಿತ್ರಮಂದಿರಗಳಲ್ಲಿ ಶೀಘ್ರದಲ್ಲೇ", "ott": "OTT ಯಲ್ಲಿ ಶೀಘ್ರದಲ್ಲೇ", "ph": "ಸಿನಿಮಾ ಹೆಸರು ಬರೆಯಿರಿ", "file": "ಫೈಲ್ ಪಡೆಯಿರಿ", "where": "ಎಲ್ಲಿ ನೋಡಬಹುದು", "cast": "ಕಲಾವಿದರು", "all": "ಎಲ್ಲಾ", "lang": "ಭಾಷೆ", "scenes": "ದೃಶ್ಯಗಳು", "byLang": "ಭಾಷೆಯ ಪ್ರಕಾರ", "done": "ಸರಿ", "allLang": "ಎಲ್ಲಾ ಭಾಷೆಗಳು", "watchTr": "ಟ್ರೇಲರ್ ನೋಡಿ", "more": "ಇನ್ನಷ್ಟು ಸಿನಿಮಾಗಳು", "none": "ಸಿನಿಮಾ ಸಿಗಲಿಲ್ಲ", "close": "ಇದನ್ನು ಹುಡುಕುತ್ತಿದ್ದೀರಾ?", "empty": "ಹೊಸ ಸಿನಿಮಾಗಳು ಶೀಘ್ರದಲ್ಲೇ ಇಲ್ಲಿ ಬರುತ್ತವೆ.", "mineEmpty": "ಸಿನಿಮಾ ಇಲ್ಲಿ ಇಡಲು ಉಳಿಸಿ ಒತ್ತಿ.", "sent": "ಫೈಲ್ ಬಾಟ್ ಚಾಟ್‌ಗೆ ಬಂದಿದೆ.", "openChat": "ಚಾಟ್ ತೆರೆಯಿರಿ", "sending": "ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ", "slow": "ನೀವು ಹಲವು ಫೈಲ್‌ಗಳನ್ನು ಕೇಳಿದ್ದೀರಿ. ಕೆಲವು ನಿಮಿಷಗಳ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.", "err": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "again": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", "signin": "ಈ ಆ್ಯಪ್ ಅನ್ನು ಟೆಲಿಗ್ರಾಮ್ ಬಾಟ್‌ನಿಂದ ತೆರೆಯಿರಿ.", "closed": "ಈ ಆ್ಯಪ್ ಇನ್ನೂ ತೆರೆದಿಲ್ಲ.", "openYt": "YouTube ನಲ್ಲಿ ತೆರೆಯಿರಿ", "back": "ಹಿಂದೆ", "close_": "ಮುಚ್ಚಿ", "quality": "ಗುಣಮಟ್ಟ", "cinema": "ಚಿತ್ರಮಂದಿರ", "origin": "ಮೂಲ", "genres": {"28": "ಆ್ಯಕ್ಷನ್", "12": "ಸಾಹಸ", "16": "ಆ್ಯನಿಮೇಷನ್", "35": "ಹಾಸ್ಯ", "80": "ಅಪರಾಧ", "99": "ಸಾಕ್ಷ್ಯಚಿತ್ರ", "18": "ಡ್ರಾಮಾ", "10751": "ಕೌಟುಂಬಿಕ", "14": "ಫ್ಯಾಂಟಸಿ", "36": "ಇತಿಹಾಸ", "27": "ಹಾರರ್", "10402": "ಸಂಗೀತ", "9648": "ರಹಸ್ಯ", "10749": "ಪ್ರೇಮ", "878": "ವೈಜ್ಞಾನಿಕ", "53": "ಥ್ರಿಲ್ಲರ್", "10752": "ಯುದ್ಧ", "37": "ವೆಸ್ಟರ್ನ್"}},
+  te: {"name": "తెలుగు", "home": "హోమ్", "search": "వెతకండి", "mine": "నా జాబితా", "tonight": "ఈ రోజు సినిమా", "see": "సినిమా చూడండి", "save": "సేవ్ చేయండి", "saved": "సేవ్ అయింది", "week": "ఈ వారం కొత్తవి", "soon": "థియేటర్లలో త్వరలో", "ott": "OTT లో త్వరలో", "ph": "సినిమా పేరు రాయండి", "file": "ఫైల్ పొందండి", "where": "ఎక్కడ చూడాలి", "cast": "నటీనటులు", "all": "అన్నీ", "lang": "భాష", "scenes": "దృశ్యాలు", "byLang": "భాష ప్రకారం", "done": "సరే", "allLang": "అన్ని భాషలు", "watchTr": "ట్రైలర్ చూడండి", "more": "మరిన్ని సినిమాలు", "none": "సినిమా దొరకలేదు", "close": "మీరు వెతికేది ఇదేనా?", "empty": "కొత్త సినిమాలు త్వరలో ఇక్కడ వస్తాయి.", "mineEmpty": "సినిమాను ఇక్కడ ఉంచడానికి సేవ్ చేయండి నొక్కండి.", "sent": "ఫైల్ బాట్ చాట్‌కు వచ్చింది.", "openChat": "చాట్ తెరవండి", "sending": "పంపుతోంది", "slow": "మీరు చాలా ఫైల్‌లు అడిగారు. కొన్ని నిమిషాల తర్వాత ప్రయత్నించండి.", "err": "ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.", "again": "మళ్లీ ప్రయత్నించండి", "signin": "ఈ యాప్‌ను టెలిగ్రామ్‌లోని బాట్ నుండి తెరవండి.", "closed": "ఈ యాప్ ఇంకా ప్రారంభం కాలేదు.", "openYt": "YouTube లో తెరవండి", "back": "వెనుకకు", "close_": "మూసివేయండి", "quality": "క్వాలిటీ", "cinema": "థియేటర్", "origin": "ఒరిజినల్", "genres": {"28": "యాక్షన్", "12": "సాహసం", "16": "యానిమేషన్", "35": "కామెడీ", "80": "క్రైమ్", "99": "డాక్యుమెంటరీ", "18": "డ్రామా", "10751": "కుటుంబం", "14": "ఫాంటసీ", "36": "చరిత్ర", "27": "హారర్", "10402": "సంగీతం", "9648": "మిస్టరీ", "10749": "రొమాన్స్", "878": "సైన్స్ ఫిక్షన్", "53": "థ్రిల్లర్", "10752": "యుద్ధం", "37": "వెస్టర్న్"}}
+};
+const LANG_NAMES = { en: 'English', ml: 'മലയാളം', hi: 'हिन्दी', kn: 'ಕನ್ನಡ', te: 'తెలుగు', ta: 'தமிழ்' };
+const LANG_SUB = { ml: 'Malayalam', hi: 'Hindi', kn: 'Kannada', te: 'Telugu' };
+const ICONS = {
+  home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+  mine: '<path d="M6 4h12v17l-6-4.5L6 21z"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>',
+  play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  down: '<path d="M6 9l6 6 6-6"/>', up: '<path d="M6 15l6-6 6 6"/>', check: '<path d="M5 12l5 5 9-10"/>', admin: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>'
+};
+const icon = (name, size = 22) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tg = window.Telegram?.WebApp;
+const el = (id) => document.getElementById(id);
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const pic = (path, size) => /^\/[\w-]+\.(jpg|png|webp)$/.test(path || '') ? `https://image.tmdb.org/t/p/${size}${path}` : '';
+
+const S = { tab: 'home', lang: 'en', home: null, found: null, mine: null, saved: new Set(), admin: false, q: '', genre: 0, filmLang: '', film: null, file: '', drop: false, over: null, list: null, state: 'waiting', aq: '', form: null, busy: false };
+const t = () => TEXT[S.lang];
+
+class Stop extends Error {}
+async function api(path, data = {}) {
+  let response, body;
+  try {
+    response = await fetch('/app/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Data': tg?.initData || '' }, body: JSON.stringify(data) });
+    body = await response.json();
+  } catch { throw new Stop(t().err); }
+  if (response.ok) return body;
+  throw Object.assign(new Stop(body.error === 'told' ? body.text : body.error === 'signin' ? t().signin : body.error === 'closed' ? t().closed : t().err), { code: body.error });
+}
+let toastTimer;
+function toast(text) { el('toast').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el('toast').textContent = ''; }, 3500); }
+const tried = (work) => async (...a) => { try { return await work(...a); } catch (e) { if (!(e instanceof Stop)) console.error(e); toast(e instanceof Stop ? e.message : t().err); } };
+
+// Words and pieces
+const size = (b) => b >= 1 << 30 ? (b / (1 << 30)).toFixed(1) + ' GB' : Math.max(1, Math.round(b / (1 << 20))) + ' MB';
+const time = (m) => m ? (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60 ? m % 60 + ' min' : '') : m + ' min').trim() : '';
+const langs = (f) => f.langs.map((l) => LANG_NAMES[l]).filter(Boolean).join(', ');
+const genre = (id) => t().genres[id];
+const meta = (f) => [f.rating && '★ ' + f.rating, genre(f.genres.find(genre)), f.year, time(f.runtime), langs(f)].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+const dated = (d) => { const x = new Date(d + 'T00:00:00'); return { day: x.getDate(), month: x.toLocaleDateString(S.lang, { month: 'short' }) }; };
+const art = (f, wide) => {
+  const src = wide ? pic(f.backdrop, 'w780') || pic(f.poster, 'w500') : pic(f.poster, 'w342');
+  return `<span class="art">${src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : `<b>${esc(f.title)}</b>`}</span>`;
+};
+const poster = (f) => `<button class="poster" data-do="film" data-id="${esc(f.id)}">${art(f)}<span class="cap">${esc(f.title)}</span><span class="sub">${esc([f.year, langs(f)].filter(Boolean).join(' · '))}</span></button>`;
+const coming = (f, date) => { const d = dated(date); return `<button class="coming" data-do="film" data-id="${esc(f.id)}">${art(f, true)}<span class="when"><span class="date">${d.day}<small>${esc(d.month)}</small></span><span style="min-width:0"><span class="cap" style="margin:0">${esc(f.title)}</span><span class="sub">${esc(langs(f))}</span></span></span></button>`; };
+const row = (title, films, draw = poster) => films.length ? `<section><h2>${esc(title)}</h2><div class="row">${films.map(draw).join('')}</div></section>` : '';
+const chips = (kind, now, list) => list.map(([id, name]) => `<button class="chip${now === id ? ' on' : ''}" aria-pressed="${now === id}" data-do="${kind}" data-id="${esc(id)}">${esc(name)}</button>`).join('');
+const header = () => `<header><div class="brand" role="img" aria-label="MASTER 4.0">🄼🄰🅂🅃🄴🅁 4.0</div><button class="pill" data-do="langs" aria-label="${esc(t().lang)}">${icon('globe', 18)}${LANG_NAMES[S.lang]}</button></header>`;
+const fail = (message) => `<div class="empty"><p>${esc(message)}</p><br><button class="glass" data-do="again">${esc(t().again)}</button></div>`;
+const name = (f, tag = 'h1') => `<${tag} class="name${f.title.length > 24 ? ' long' : ''}">${esc(f.title)}</${tag}>`;
+
+// Screens
+const VIEWS = {
+  home() {
+    const h = S.home; if (!h) return '<div class="wait"></div>';
+    const f = h.hero, src = f && (pic(f.backdrop, 'w1280') || pic(f.poster, 'w780'));
+    if (!f) return header() + `<div class="top"></div><p class="empty">${esc(t().empty)}</p>`;
+    return header() + `<div class="hero">${src ? `<img src="${src}" alt="">` : ''}<div class="shade"></div><div class="herotext"><div class="small" style="font-weight:600">${esc(t().tonight)}</div>${name(f)}<div class="small">${meta(f)}</div><div class="two"><button class="main" data-do="film" data-id="${esc(f.id)}">${icon('play', 20)}${esc(t().see)}</button><button class="glass" data-do="save" data-id="${esc(f.id)}">${esc(S.saved.has(f.id) ? t().saved : t().save)}</button></div></div></div>`
+      + row(t().week, h.week) + row(t().ott, h.ott, (x) => coming(x, x.ott)) + row(t().soon, h.cinema, (x) => coming(x, x.cinema))
+      + (h.langs.length > 1 ? `<section><h2>${esc(t().byLang)}</h2><div class="chips">${chips('byLang', '', h.langs.map((l) => [l, LANG_NAMES[l]]))}</div></section>` : '')
+      + (h.more.length ? `<section><h2>${esc(t().more)}</h2><div class="grid">${h.more.map(poster).join('')}</div></section>` : '')
+      + '<p class="tmdb">Film details and pictures: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>';
+  },
+  search() {
+    return header() + `<h1 class="top">${esc(t().search)}</h1><label class="find">${icon('search', 20)}<input id="q" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" aria-label="${esc(t().ph)}" placeholder="${esc(t().ph)}" value="${esc(S.q)}"></label><div id="results">${VIEWS.results()}</div>`;
+  },
+  results() {
+    const r = S.found; if (!r) return '<div class="empty"></div>';
+    const genres = r.genres.filter(genre);
+    return (genres.length ? `<div class="chips" style="margin-bottom:10px">${chips('genre', S.genre, [[0, t().all], ...genres.map((g) => [g, genre(g)])])}</div>` : '')
+      + (r.langs.length > 1 ? `<div class="chips">${chips('filmLang', S.filmLang, [['', t().allLang], ...r.langs.map((l) => [l, LANG_NAMES[l]])])}</div>` : '')
+      + (r.close ? `<h2 style="padding:22px 20px 0">${esc(t().close)}</h2>` : '')
+      + (r.films.length ? `<div class="grid" style="padding-top:20px">${r.films.map(poster).join('')}</div>` : `<p class="empty">${esc(t().none)}</p>`);
+  },
+  mine() {
+    return header() + `<h1 class="top">${esc(t().mine)}</h1>` + (!S.mine ? '' : S.mine.length ? `<div class="grid">${S.mine.map(poster).join('')}</div>` : `<p class="empty">${esc(t().mineEmpty)}</p>`);
+  },
+  admin() {
+    const l = S.list, c = l?.counts || {};
+    return `<h1 class="top" style="padding-top:calc(24px + var(--top))">Films</h1><div class="pad"><button class="main" data-do="edit" data-id="">Add a film</button>
+      <button class="line" style="border:0;margin:8px 0" role="switch" aria-checked="${!!l?.auto}" data-do="auto"><span>Show new films automatically<span class="sub" style="font-weight:400">${l?.auto ? 'New films with a clear name appear at once.' : 'New films wait here until you tap Show.'}</span></span><span class="switch"></span></button></div>
+      <label class="find">${icon('search', 20)}<input id="aq" type="search" autocomplete="off" aria-label="Find a film" placeholder="Find a film" value="${esc(S.aq)}"></label>
+      <div class="chips">${chips('state', S.state, [['waiting', 'New'], ['check', 'To check'], ['shown', 'Shown'], ['hidden', 'Hidden']].map(([k, n]) => [k, `${n} ${c[k] ?? ''}`]))}</div><div id="rows" class="pad" style="padding-top:14px">${VIEWS.rows()}</div>`;
+  },
+  rows() {
+    const l = S.list; if (!l) return '<div class="empty"></div>';
+    const note = !l.tmdb ? '<p class="names" style="padding-bottom:14px">Posters, stories and trailers are not switched on yet. They need the TMDB key.</p>' : '';
+    const help = { waiting: 'No new films. Films you index show here in about a minute.', check: 'No files to check.', shown: 'No films in the app yet.', hidden: 'No hidden films.' };
+    return note + (l.films.length ? l.films.map((f) => `<div class="item">${art(f)}<div class="what"><button class="what" data-do="edit" data-id="${esc(f.id)}"><strong>${esc(f.title)}${f.tonight ? ' ★' : ''}</strong><span class="sub">${esc([f.year, langs(f), f.files.length ? f.files.length + (f.files.length === 1 ? ' file' : ' files') : 'No file'].filter(Boolean).join(' · '))}</span>${f.state === 'check' ? `<span class="names">${esc(f.files.map((x) => x.name).join(', '))}</span>` : ''}</button><div class="tiny">${f.state === 'shown' ? `<button class="glass" data-do="hide" data-id="${esc(f.id)}">Hide</button>` : f.state === 'check' ? '' : `<button class="main" data-do="show" data-id="${esc(f.id)}">Show</button>`}<button class="glass" data-do="edit" data-id="${esc(f.id)}">${f.state === 'check' ? 'Choose the film' : 'Edit'}</button></div></div></div>`).join('') + (l.total > l.films.length ? `<p class="names">Showing ${l.films.length} of ${l.total}. Search to find others.</p>` : '') : `<p class="empty">${S.aq ? 'No film found.' : help[S.state]}</p>`);
+  },
+};
+function filmPage() {
+  const f = S.film; if (!f) return '';
+  const src = pic(f.backdrop, 'w1280') || pic(f.poster, 'w780'), file = f.files?.find((x) => x.id === S.file);
+  const many = new Set((f.files || []).map((x) => x.langs.join())).size > 1;
+  const label = (x) => (x.q || t().origin) + (many && x.langs.length ? ' ' + x.langs.map((l) => LANG_NAMES[l]).join(', ') : '');
+  const get = file ? `<div class="get"><div class="split"><button data-do="get"${S.busy ? ' disabled' : ''}>${esc(S.busy ? t().sending : t().file)}</button><button data-do="drop" aria-expanded="${S.drop}" aria-label="${esc(t().quality + ', ' + label(file))}">${esc(file.q || t().origin)}${icon(S.drop ? 'up' : 'down', 18)}</button></div>${S.drop ? `<div class="drop" role="listbox" aria-label="${esc(t().quality)}">${f.files.map((x) => `<button role="option" aria-selected="${x === file}" class="${x === file ? 'on' : ''}" data-do="quality" data-id="${x.id}"><span>${esc(label(x))}</span><span class="small muted">${size(x.size)}</span><i>${x === file ? icon('check', 20) : ''}</i></button>`).join('')}</div>` : ''}</div>` : '';
+  const where = [f.cinema && `${esc(t().cinema)}: ${esc(dated(f.cinema).day + ' ' + dated(f.cinema).month + ' ' + f.cinema.slice(0, 4))}`, f.ott && `OTT: ${esc(dated(f.ott).day + ' ' + dated(f.ott).month + ' ' + f.ott.slice(0, 4))}`].filter(Boolean);
+  return `<div class="film">${S.drop ? '<div class="away" data-do="drop"></div>' : ''}<button class="round corner" style="left:14px" data-do="back" aria-label="${esc(t().back)}">${icon('back')}</button><button class="round corner${S.saved.has(f.id) ? ' on' : ''}" style="right:14px" data-do="save" data-id="${esc(f.id)}" aria-pressed="${S.saved.has(f.id)}" aria-label="${esc(t().save)}">${icon('mine', 20)}</button>
+    <div class="cover">${src ? `<img src="${src}" alt="">` : ''}<div class="shade"></div><div class="herotext">${name(f)}<div class="small">${meta(f)}</div></div></div>
+    <div class="body"><div class="acts">${get}${f.trailer ? `<button class="${file ? 'glass' : 'main'}" data-do="trailer">${icon('play', 18)}${esc(t().watchTr)}</button>` : ''}</div>
+    ${f.story ? `<p style="font-size:18px;line-height:1.55">${esc(f.story)}</p>` : ''}
+    ${f.scenes?.length ? `<div class="scenes"><h2 style="padding:0 20px 14px">${esc(t().scenes)}</h2><div class="row">${f.scenes.map((s) => pic(s, 'w780')).filter(Boolean).map((s) => `<img src="${s}" alt="" loading="lazy">`).join('')}</div></div>` : ''}
+    ${where.length ? `<div><h2>${esc(t().where)}</h2>${where.map((w) => `<p class="muted">${w}</p>`).join('')}</div>` : ''}
+    ${f.cast?.length ? `<div><h2>${esc(t().cast)}</h2><p class="muted">${esc(f.cast.join(', '))}</p></div>` : ''}</div></div>`;
+}
+const sheet = (title, body) => `<div class="back" data-do="shut"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="head"><h2>${esc(title)}</h2><button class="round" data-do="shut" aria-label="${esc(t().close_)}">${icon('x', 20)}</button></div>${body}</div></div>`;
+const toggle = (key, title, sub) => `<button class="line" role="switch" aria-checked="${!!S.form[key]}" data-do="flip" data-id="${key}"><span>${title}${sub ? `<span class="sub" style="font-weight:400">${sub}</span>` : ''}</span><span class="switch"></span></button>`;
+const OVER = {
+  langs: () => sheet(t().lang, `<div>${Object.keys(TEXT).map((l) => `<button class="line" data-do="lang" data-id="${l}" aria-pressed="${l === S.lang}"><span>${LANG_NAMES[l]}${LANG_SUB[l] ? `<span class="sub" style="font-weight:400">${LANG_SUB[l]}</span>` : ''}</span>${l === S.lang ? icon('check') : ''}</button>`).join('')}</div>`),
+  trailer: () => `<div class="player" role="dialog" aria-modal="true" aria-label="${esc(S.film.title)}"><button class="round corner" style="left:14px" data-do="shut" aria-label="${esc(t().close_)}">${icon('x', 20)}</button><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(S.film.trailer)}?autoplay=1&playsinline=1&rel=0" title="${esc(t().watchTr)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="glass" data-do="youtube">${esc(t().openYt)}</button></div>`,
+  sent: () => sheet(S.film.title, `<p class="muted">${esc(t().sent)}</p><button class="main" data-do="chat">${esc(t().openChat)}</button>`),
+  remove: () => sheet('Delete ' + S.form.title + '?', '<p class="muted">It will disappear from the app.</p><button class="main" data-do="removeNow">Delete film</button><button class="glass" data-do="toForm">Cancel</button>'),
+  form() {
+    const f = S.form, field = (key, title, extra = '') => `<label class="field">${title}<input data-field="${key}" value="${esc(f[key])}" ${extra}></label>`;
+    return `<div class="page" style="background:var(--bg)"><div class="form" role="dialog" aria-label="Film"><div class="head" style="justify-content:flex-start"><button class="round" data-do="shut" aria-label="Close">${icon('x', 20)}</button><h2>${f.id ? 'Edit film' : 'Add a film'}</h2></div>
+      ${f.files.length ? `<p class="names">${f.files.map((x) => esc(x.name) + ' (' + size(x.size) + ')').join('<br>')}</p>` : ''}
+      ${field('title', 'Film name', 'maxlength="120" placeholder="Type the film name"')}${field('year', 'Year', 'inputmode="numeric" maxlength="4" placeholder="2027"')}
+      ${S.list?.tmdb ? `<button class="glass" data-do="options">Find poster and details</button>${f.found ? (f.found.length ? `<div>${f.found.map((o) => `<button class="line" data-do="pickInfo" data-id="${o.id}" aria-pressed="${o.id === f.tmdb}"><span style="display:flex;gap:12px;align-items:center"><span class="art" style="width:44px;flex:none;border-radius:6px">${pic(o.poster, 'w92') ? `<img src="${pic(o.poster, 'w92')}" alt="">` : ''}</span><span>${esc(o.title)}<span class="sub">${esc([o.year, LANG_NAMES[o.lang]].filter(Boolean).join(' · '))}</span></span></span>${o.id === f.tmdb ? icon('check') : ''}</button>`).join('')}</div>` : '<p class="names">Nothing found. Check the spelling, or save without details.</p>') : ''}` : ''}
+      <div class="field">Language<div class="chips wrap">${chips('formLang', f.lang, [['', 'From the file'], ...Object.entries(LANG_NAMES)])}</div></div>
+      <div class="two">${field('cinema', 'Cinema date', 'type="date"')}${field('ott', 'OTT date', 'type="date"')}</div>
+      ${field('trailer', 'Trailer link', 'inputmode="url" placeholder="Paste the YouTube link"')}
+      <div>${toggle('show', 'Show in the app')}${toggle('tonight', 'Tonight’s film', 'Shows at the top of the home screen')}${toggle('getfile', 'Get file', 'Only for videos you own or are allowed to share')}</div>
+      ${f.error ? `<p class="bad" role="alert">${esc(f.error)}</p>` : ''}<button class="main" data-do="saveFilm"${S.busy ? ' disabled' : ''}>${S.busy ? 'Saving' : 'Save film'}</button>${f.id && !f.files.length ? '<button class="glass" data-do="remove">Delete film</button>' : ''}</div></div>`;
+  },
+};
+
+// Drawing
+function draw(keep = true) {
+  const top = keep ? el('view').scrollTop : 0;
+  el('view').innerHTML = (VIEWS[S.tab])(); el('view').scrollTop = top;
+  const tabs = [['home', t().home], ['search', t().search], ['mine', t().mine], ...(S.admin ? [['admin', 'Films']] : [])];
+  el('nav').innerHTML = S.home ? tabs.map(([k, n]) => `<button data-do="tab" data-id="${k}" class="${S.tab === k ? 'on' : ''}"${S.tab === k ? ' aria-current="page"' : ''}>${icon(k)}${esc(n)}</button>`).join('') : '';
+  document.documentElement.lang = S.lang;
+}
+function drawFilm(keep = true) { const top = keep ? el('film').scrollTop : 0; el('film').innerHTML = filmPage(); el('film').scrollTop = top; backButton(); }
+function drawOver() { const page = el('over').querySelector('.page'), top = page?.scrollTop || 0; el('over').innerHTML = S.over ? OVER[S.over]() : ''; const now = el('over').querySelector('.page'); if (now) now.scrollTop = top; backButton(); }
+function backButton() { const b = tg?.BackButton; if (b && tg.isVersionAtLeast?.('6.1')) (S.over || S.film ? b.show() : b.hide()); }
+
+// Loading
+async function start() {
+  try { S.home = await api('home'); S.admin = S.home.admin; S.saved = new Set(S.home.saved); draw(); }
+  catch (e) { el('view').innerHTML = e.code === 'signin' || e.code === 'closed' ? `<p class="empty">${esc(e.message)}</p>` : fail(e.message || t().err); }
+}
+let searchTurn = 0, adminTurn = 0;
+const look = tried(async () => { const turn = ++searchTurn, r = await api('search', { q: S.q, genre: S.genre, lang: S.filmLang }); if (turn !== searchTurn) return; S.found = r; if (S.tab === 'search') el('results').innerHTML = VIEWS.results(); });
+const adminLook = tried(async () => { const turn = ++adminTurn, r = await api('admin/list', { state: S.state, q: S.aq }); if (turn !== adminTurn) return; S.list = r; if (S.tab === 'admin') { if (document.activeElement?.id === 'aq') el('rows').innerHTML = VIEWS.rows(); else draw(); } });
+const mineLook = tried(async () => { S.mine = (await api('mine')).films; if (S.tab === 'mine') draw(); });
+const refreshHome = tried(async () => { S.home = await api('home'); if (S.tab === 'home') draw(); });
+function go(tab) { S.tab = tab; draw(false); if (tab === 'search') look(); if (tab === 'mine') mineLook(); if (tab === 'admin') adminLook(); if (tab === 'home') refreshHome(); }
+function shut() { S.over = null; drawOver(); }
+
+// Taps
+const DO = {
+  tab: (id) => go(id), again: () => { el('view').innerHTML = '<div class="wait"></div>'; return start(); }, langs: () => { S.over = 'langs'; drawOver(); }, shut,
+  lang(id) { S.lang = id; store.set('lang', id); shut(); draw(); },
+  byLang(id) { S.q = ''; S.genre = 0; S.filmLang = id; go('search'); },
+  genre(id) { S.genre = +id; look(); }, filmLang(id) { S.filmLang = id; look(); },
+  async film(id) {
+    const f = await api('film', { id, lang: S.lang });
+    S.film = f; S.drop = false; S.file = (f.files.find((x) => x.q === (store.get('quality') || '720p')) || f.files[0])?.id || ''; drawFilm(false);
+  },
+  back() { S.film = null; S.drop = false; drawFilm(); if (S.tab === 'mine') mineLook(); },
+  async save(id) { const on = !S.saved.has(id); await api('save', { id, on }); on ? S.saved.add(id) : S.saved.delete(id); toast(on ? t().saved : '✓'); if (S.film) drawFilm(); draw(); },
+  drop() { S.drop = !S.drop; drawFilm(); },
+  quality(id) { S.file = id; S.drop = false; const q = S.film.files.find((x) => x.id === id).q; if (q) store.set('quality', q); drawFilm(); },
+  async get() {
+    if (S.busy) return;
+    S.busy = true; S.drop = false; drawFilm();
+    try {
+      const r = await api('get', { id: S.film.id, file: S.file });
+      if (r.slow) return toast(t().slow);
+      S.chat = r.chat;
+      if (r.sent) { S.over = 'sent'; drawOver(); }
+      DO.chat();
+    } finally { S.busy = false; if (S.film) drawFilm(); }
+  },
+  chat() { if (tg?.openTelegramLink) tg.openTelegramLink(S.chat); else location.href = S.chat; },
+  trailer() { S.over = 'trailer'; drawOver(); },
+  youtube() { const link = 'https://www.youtube.com/watch?v=' + encodeURIComponent(S.film.trailer); shut(); if (tg?.openLink) tg.openLink(link); else window.open(link, '_blank', 'noopener'); },
+  // Admin
+  state(id) { S.state = id; S.list = null; draw(); return adminLook(); },
+  async auto() { const on = !S.list?.auto; await api('admin/auto', { on }); toast(on ? 'New films will show automatically.' : 'New films will wait for you.'); return adminLook(); },
+  async show(id) { await api('admin/state', { id, state: 'shown' }); toast('Shown in the app.'); return adminLook(); },
+  async hide(id) { await api('admin/state', { id, state: 'hidden' }); toast('Hidden from the app.'); return adminLook(); },
+  edit(id) {
+    const f = S.list?.films.find((x) => x.id === id);
+    S.form = f ? { id, title: f.title, year: f.year || '', lang: f.lang, cinema: f.myCinema, ott: f.myOtt, trailer: f.trailerLink || '', show: f.state !== 'hidden', tonight: f.tonight, getfile: f.getfile, tmdb: f.tmdb || null, files: f.files }
+      : { id: '', title: '', year: '', lang: '', cinema: '', ott: '', trailer: '', show: true, tonight: false, getfile: true, tmdb: null, files: [] };
+    S.over = 'form'; drawOver();
+  },
+  flip(id) { S.form[id] = !S.form[id]; drawOver(); }, formLang(id) { S.form.lang = id; drawOver(); },
+  async options() { if (!String(S.form.title).trim()) { S.form.error = 'Type the film name first.'; return drawOver(); } const r = await api('admin/options', { title: S.form.title, year: S.form.year }); S.form.found = r.films; S.form.error = ''; drawOver(); },
+  pickInfo(id) { const o = S.form.found.find((x) => x.id === +id); S.form.tmdb = o.id; S.form.title = o.title; if (o.year) S.form.year = o.year; drawOver(); },
+  async saveFilm() {
+    if (S.busy) return;
+    S.busy = true; S.form.error = ''; drawOver();
+    try { const { files, found, error, ...data } = S.form; await api('admin/save', data); S.busy = false; toast(data.show ? 'Saved. The app shows it now.' : 'Saved. It’s hidden in the app.'); shut(); return adminLook(); }
+    catch (e) { S.busy = false; S.form.error = e.message; drawOver(); }
+  },
+  remove() { S.over = 'remove'; drawOver(); }, toForm() { S.over = 'form'; drawOver(); },
+  async removeNow() { await api('admin/remove', { id: S.form.id }); toast('Film deleted.'); shut(); return adminLook(); },
+};
+document.addEventListener('click', tried(async (e) => {
+  const hit = e.target.closest('[data-do]');
+  if (!hit || (hit.classList.contains('back') && e.target !== hit)) return;
+  await DO[hit.dataset.do](hit.dataset.id ?? '');
+}));
+let typing;
+document.addEventListener('input', (e) => {
+  const x = e.target;
+  if (x.dataset.field) S.form[x.dataset.field] = x.value;
+  if (x.id === 'q') { S.q = x.value; clearTimeout(typing); typing = setTimeout(look, 250); }
+  if (x.id === 'aq') { S.aq = x.value; clearTimeout(typing); typing = setTimeout(adminLook, 250); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.over) shut(); else if (e.key === 'Escape' && S.film) DO.back(); else if (e.key === 'Enter' && (e.target.id === 'q' || e.target.id === 'aq')) e.target.blur(); });
+
+const own = store.get('lang') || tg?.initDataUnsafe?.user?.language_code?.slice(0, 2);
+S.lang = TEXT[own] ? own : 'en';
+if (tg) {
+  tg.ready(); tg.expand();
+  if (tg.isVersionAtLeast?.('6.1')) { tg.setHeaderColor('#06080c'); tg.setBackgroundColor('#06080c'); tg.BackButton.onClick(() => { if (S.over) shut(); else if (S.film) DO.back(); }); }
+  if (tg.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes?.();
+}
+draw();
+start();

@@ -1,0 +1,308 @@
+"""Run: MONGO_TEST_URI=mongodb://127.0.0.1:27017 python -m pytest tests   (uses and drops its own test database)"""
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import time
+from urllib.parse import urlencode
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+from motor.motor_asyncio import AsyncIOMotorClient
+from webapp.films import Films, Problem, youtube_id
+from webapp.parse import parse
+from webapp.routes import add_app, telegram_user
+from webapp.tmdb import TMDB
+
+TOKEN = '1:test'
+URI = os.environ.get('MONGO_TEST_URI')
+needs_db = pytest.mark.skipif(not URI, reason='MONGO_TEST_URI is not set')
+
+
+def signed(user_id=5, token=TOKEN, age=0, **more):
+    data = {'auth_date': str(int(time.time()) - age), 'query_id': 'q', 'user': json.dumps({'id': user_id, 'first_name': 'A', **more})}
+    text = '\n'.join(f'{k}={v}' for k, v in sorted(data.items()))
+    secret = hmac.new(b'WebAppData', token.encode(), hashlib.sha256).digest()
+    return urlencode({**data, 'hash': hmac.new(secret, text.encode(), hashlib.sha256).hexdigest()})
+
+
+@pytest.mark.parametrize('name,title,year,quality,langs,clear', [
+    ('Highland Road 2027 Malayalam 1080p WEB DL x264 mkv', 'Highland Road', 2027, '1080p', ['ml'], True),
+    ('Highland.Road.(2027).Mal.720p.mkv', 'Highland Road', 2027, '720p', ['ml'], True),
+    ('@Some_channel Tears_of_Steel 2012 480p', 'Tears of Steel', 2012, '480p', [], True),
+    ('[ABC] City of Smoke 2027 Telugu + Hindi 720p HEVC mkv', 'City of Smoke', 2027, '720p', ['te', 'hi'], True),
+    ('2018 2023 Malayalam 1080p mkv', '2018', 2023, '1080p', ['ml'], True),
+    ('1917 2019 English 720p', '1917', 2019, '720p', ['en'], True),
+    ('Blade Runner 2049 2017 4K', 'Blade Runner 2049', 2017, '2160p', [], True),
+    ('The English Teacher 2013 480p', 'The English Teacher', 2013, '480p', [], True),
+    ('Golden Sand Hindi 720p', 'Golden Sand', None, '720p', ['hi'], True),
+    ('VID 20261226 WA0001 mp4', 'VID 20261226 WA0001', None, '', [], False),
+    ('Dark S01E02 720p mkv', 'Dark', None, '720p', [], False),
+    ('', '', None, '', [], False),
+])
+def test_names(name, title, year, quality, langs, clear):
+    got = parse(name)
+    assert (got['title'], got['year'], got['quality'], got['langs'], got['clear']) == (title, year, quality, langs, clear)
+
+
+def test_signature():
+    assert telegram_user(signed(), TOKEN)['id'] == 5
+    assert telegram_user(signed(token='2:other'), TOKEN) is None
+    assert telegram_user(signed(age=90000), TOKEN) is None
+    assert telegram_user(signed().replace('first_name', 'last_name'), TOKEN) is None
+    for bad in ('', 'x', 'hash=1', 'user=%7B%7D&auth_date=1&hash=é', signed() + '&user=1'):
+        assert telegram_user(bad, TOKEN) is None
+
+
+def test_youtube():
+    for link in ('https://youtu.be/abcdefghijk?t=3', 'https://www.youtube.com/watch?app=x&v=abcdefghijk', 'https://youtube.com/shorts/abcdefghijk', 'abcdefghijk'):
+        assert youtube_id(link) == 'abcdefghijk'
+    for link in ('https://evil.com/?v=1', 'javascript:alert(1)', 'https://youtu.be/abcdefghijklm'):
+        with pytest.raises(Problem):
+            youtube_id(link)
+
+
+def raw_film(film_id, title, year, lang='ml', trailer='abcdefghijk'):
+    return {'id': film_id, 'title': title, 'release_date': f'{year}-01-15', 'original_language': lang, 'overview': 'Story',
+            'poster_path': '/p.jpg', 'backdrop_path': '/b.jpg', 'genres': [{'id': 53}], 'runtime': 120, 'vote_average': 7.44, 'vote_count': 9,
+            'translations': {'translations': [{'iso_639_1': 'ml', 'data': {'overview': 'കഥ'}}, {'iso_639_1': 'hi', 'data': {'overview': ''}}]},
+            'videos': {'results': [{'site': 'YouTube', 'type': 'Teaser', 'key': 'teasertease'}, {'site': 'Vimeo', 'type': 'Trailer', 'key': 'x'},
+                                   {'site': 'YouTube', 'type': 'Trailer', 'key': trailer, 'official': True}]},
+            'credits': {'cast': [{'name': 'Someone'}]}, 'images': {'backdrops': [{'file_path': '/b.jpg'}, {'file_path': '/s.jpg'}]},
+            'release_dates': {'results': [{'iso_3166_1': 'IN', 'release_dates': [{'type': 3, 'release_date': '2099-01-15T00:00:00.000Z'},
+                                                                                {'type': 4, 'release_date': '2099-02-19T00:00:00.000Z'}]}]}}
+
+
+class FakeTMDB(TMDB):
+    def __init__(self, films=(), broken=False):
+        super().__init__('key')
+        self.raw, self.broken = {f['id']: f for f in films}, broken
+
+    async def get(self, path, **params):
+        if self.broken:
+            raise RuntimeError('TMDB answered 500')
+        if path == '/search/movie':
+            words = params['query'].lower().split()[0]
+            return {'results': [f for f in self.raw.values() if words in f['title'].lower() and ('year' not in params or f['release_date'][:4] == params['year'])]}
+        return self.raw.get(int(path.split('/')[-1]))
+
+
+class World:
+    """An app with two empty file databases, like the bot's."""
+    def __init__(self, tmdb=None, everyone=True):
+        self.client = AsyncIOMotorClient(URI)
+        self.name = f'film_app_test_{os.getpid()}_{time.time_ns()}'
+        self.db, self.tmdb, self.everyone = self.client[self.name], tmdb, everyone
+        self.sent, self.can_send, self.banned = [], True, []
+
+    async def __aenter__(self):
+        self.films = Films(self.db, [self.db.andi, self.db.andi2], self.tmdb)
+        await self.films.load()
+
+        async def send(user, file_id):
+            self.sent.append((user['id'], file_id))
+            return self.can_send
+        app = web.Application()
+        add_app(app, self.films, bot_token=TOKEN, bot_name=lambda: 'Test_bot', admins=[1, 'boss'], everyone=self.everyone,
+                banned=lambda: self.banned, send=send)
+        self.http = TestClient(TestServer(app))
+        await self.http.start_server()
+        return self
+
+    async def __aexit__(self, *error):
+        await self.http.close()
+        await self.client.drop_database(self.name)
+        self.client.close()
+
+    async def add(self, file_id, name, size=1000, col='andi', mime='video/x-matroska', kind='document'):
+        await self.db[col].insert_one({'_id': file_id, 'file_name': name, 'file_size': size, 'mime_type': mime, 'file_type': kind})
+
+    async def ask(self, path, data=None, user=5, status=200, **more):
+        r = await self.http.post('/app/api/' + path, json=data or {}, headers={'X-Telegram-Data': signed(user, **more)})
+        body = await r.json()
+        assert r.status == status, (path, r.status, body)
+        return body
+
+
+def run(work):
+    asyncio.run(work())
+
+
+@needs_db
+def test_files_become_films():
+    async def work():
+        async with World() as w:
+            await w.add('a', 'Highland Road 2027 Malayalam 1080p mkv', 900)
+            await w.add('b', 'Highland Road (2027) Malayalam 480p mkv', 200, col='andi2')
+            await w.add('c', 'VID 2034 mp4')
+            await w.add('d', 'A song.mp3', mime='audio/mpeg', kind='audio')
+            await w.films.sync()
+            rows = (await w.ask('admin/list', user=1))
+            assert rows['counts'] == {'shown': 0, 'waiting': 1, 'check': 1, 'hidden': 0}
+            assert (await w.ask('home'))['hero'] is None and (await w.ask('search', {'q': 'highland'}))['films'] == []
+            film = next(f for f in rows['films'] if f['state'] == 'waiting')
+            await w.ask('film', {'id': film['id']}, status=400)          # not approved yet
+            await w.ask('admin/state', {'id': film['id'], 'state': 'shown'}, user=1)
+            home = await w.ask('home')
+            assert home['hero']['id'] == film['id'] and len(home['week']) == 1 and home['admin'] is False
+            page = await w.ask('film', {'id': film['id'], 'lang': 'ml'})
+            assert [f['q'] for f in page['files']] == ['480p', '1080p']
+            assert 'name' not in page['files'][0]
+            # A later file joins the approved film. A removed file leaves it.
+            await w.add('e', 'highland road 2027 malayalam 720p mkv', 500)
+            await w.db.andi.delete_one({'_id': 'a'})
+            await w.films.sync()
+            assert [f['q'] for f in (await w.ask('film', {'id': film['id']}))['files']] == ['480p', '720p']
+            # All of it is still there after a restart.
+            again = Films(w.db, w.films.sources)
+            await again.load()
+            assert again.films == w.films.films
+            await w.db.andi.delete_many({})
+            await w.db.andi2.delete_many({})
+            await w.films.sync()
+            assert (await w.ask('home'))['hero'] is None and list(w.films.films) == [film['id']]
+    run(work)
+
+
+@needs_db
+def test_get_file():
+    async def work():
+        async with World() as w:
+            await w.add('file-one', 'Highland Road 2027 Malayalam 720p mkv')
+            await w.films.sync()
+            film = next(iter(w.films.films.values()))
+            await w.films.set_state(film['_id'], 'shown')
+            file = (await w.ask('film', {'id': film['_id']}))['files'][0]['id']
+            ask = {'id': film['_id'], 'file': file}
+            assert await w.ask('get', ask) == {'sent': True, 'chat': 'https://t.me/Test_bot'}
+            assert w.sent == [(5, 'file-one')]
+            w.can_send = False
+            assert (await w.ask('get', ask))['chat'] == 'https://t.me/Test_bot?start=file_file-one'
+            await w.ask('get', {**ask, 'file': 'file-one'}, status=400)
+            for _ in range(18):
+                await w.ask('get', ask)
+            assert await w.ask('get', ask) == {'slow': True}
+            await w.films.edit({'id': film['_id'], 'title': 'Highland Road', 'year': 2027, 'show': True, 'getfile': False})
+            assert (await w.ask('film', {'id': film['_id']}))['files'] == []
+            await w.ask('get', ask, user=6, status=400)
+            await w.films.edit({'id': film['_id'], 'title': 'Highland Road', 'year': 2027, 'show': False, 'getfile': True})
+            await w.ask('get', ask, user=6, status=400)
+    run(work)
+
+
+@needs_db
+def test_who_can_ask():
+    async def work():
+        async with World() as w:
+            r = await w.http.post('/app/api/home', json={})
+            assert r.status == 401
+            for path in ('admin/list', 'admin/options', 'admin/save', 'admin/state', 'admin/remove', 'admin/auto'):
+                await w.ask(path, {'title': 'X', 'show': True}, status=403)
+            assert not w.films.films and not w.films.auto
+            assert (await w.ask('home', username='BOSS'))['admin'] is True
+            assert (await w.ask('home', user=1))['admin'] is True
+            w.banned.append(5)
+            await w.ask('home', status=403)
+            bad = await w.http.post('/app/api/home', data='[1]', headers={'X-Telegram-Data': signed(6)})
+            assert bad.status == 400
+            for data in ({'id': {'$ne': ''}}, {'id': None}, {'id': ['a']}):
+                await w.ask('film', data, user=6, status=400)
+                await w.ask('save', {**data, 'on': True}, user=6, status=400)
+        async with World(everyone=False) as w:
+            await w.ask('home', status=403)
+            await w.ask('home', user=1)
+    run(work)
+
+
+@needs_db
+def test_details_and_auto():
+    async def work():
+        tmdb = FakeTMDB([raw_film(1, 'Highland Road', 2027), raw_film(2, 'Rain', 2020), raw_film(3, 'Rain', 2021)])
+        async with World(tmdb) as w:
+            await w.add('a', 'Highland Road 2027 720p mkv')
+            await w.add('b', 'Highland Roads 2027 480p mkv')   # another spelling
+            await w.add('c', 'Rain 720p mkv')                  # two films have this name
+            await w.add('d', 'Unknown Thing 2025 720p mkv')
+            await w.films.sync()
+            await w.films.look_up()
+            rows = await w.ask('admin/list', user=1)
+            assert rows['counts'] == {'shown': 0, 'waiting': 1, 'check': 2, 'hidden': 0}
+            film = (await w.ask('admin/list', {'state': 'waiting'}, user=1))['films'][0]
+            assert len(film['files']) == 2 and film['trailer'] == 'abcdefghijk' and film['rating'] == 7.4
+            await w.ask('admin/state', {'id': film['id'], 'state': 'shown'}, user=1)
+            page = await w.ask('film', {'id': film['id'], 'lang': 'ml'})
+            assert page['story'] == 'കഥ' and page['scenes'] == ['/s.jpg'] and page['cinema'] == '2099-01-15'
+            assert (await w.ask('film', {'id': film['id'], 'lang': 'hi'}))['story'] == 'Story'
+            home = await w.ask('home')
+            assert len(home['ott']) == len(home['cinema']) == 1
+            assert [f['id'] for f in (await w.ask('search', {'q': 'hyland rod'}))['films']] == [film['id']]
+            assert (await w.ask('search', {'q': 'hyland rod'}))['close'] is True
+            assert (await w.ask('search', {'q': 'zzqx'}))['films'] == []
+            assert (await w.ask('search', {'genre': 53, 'lang': 'ml'}))['films'] and not (await w.ask('search', {'genre': 18}))['films']
+            # The admin picks the right "Rain".
+            rain = next(f for f in (await w.ask('admin/list', {'state': 'check'}, user=1))['films'] if f['title'] == 'Rain')
+            assert len((await w.ask('admin/options', {'title': 'Rain'}, user=1))['films']) == 2
+            done = await w.ask('admin/save', {'id': rain['id'], 'title': 'Rain', 'year': '2021', 'tmdb': 3, 'show': True, 'getfile': True}, user=1)
+            assert done['tmdb'] == 3 and done['state'] == 'shown'
+            # Automatic mode shows only films that TMDB is sure about.
+            await w.ask('admin/auto', {'on': True}, user=1)
+            tmdb.raw[4] = raw_film(4, 'Night Bus', 2026)
+            await w.add('e', 'Night Bus 2026 720p mkv')
+            await w.add('f', 'Not A Film 2026 720p mkv')
+            await w.films.sync()
+            await w.films.look_up()
+            assert {f['title']: f['state'] for f in w.films.films.values() if f['year'] == 2026} == {'Night Bus': 'shown', 'Not A Film': 'check'}
+        async with World(FakeTMDB(broken=True)) as w:
+            await w.add('a', 'Highland Road 2027 720p mkv')
+            await w.films.sync()
+            await w.films.look_up()
+            assert next(iter(w.films.films.values()))['looked'] is False   # asked again next time
+    run(work)
+
+
+@needs_db
+def test_admin_edits():
+    async def work():
+        async with World() as w:
+            async def save(status=200, **data):
+                return await w.ask('admin/save', {'show': True, 'getfile': True, **data}, user=1, status=status)
+            await save(400, title=' ')
+            await save(400, title='A', year='27')
+            await save(400, title='A', cinema='2027-03-10', ott='2027-02-20')
+            await save(400, title='A', ott='soon')
+            await save(400, title='A', trailer='https://evil.com/x')
+            one = await save(title='Rain Road', year='2027', ott='2099-02-20', lang='kn', tonight=True, trailer='https://youtu.be/abcdefghijk')
+            assert one['trailer'] == 'abcdefghijk'
+            await save(400, title='rain road', year='2027')                 # already there
+            two = await save(title='Paper Kites', year='2026', tonight=True)
+            assert [f['title'] for f in w.films.films.values() if f['tonight']] == ['Paper Kites']
+            assert (await w.ask('home'))['ott'][0]['id'] == one['id']
+            # A file with an unclear name joins the film the admin names.
+            await w.add('x', 'VID 2034 mp4')
+            await w.films.sync()
+            odd = next(f for f in w.films.films.values() if f['state'] == 'check')
+            joined = await save(id=odd['_id'], title='Rain Road', year='2027')
+            assert len(joined['files']) == 1 and one['id'] not in w.films.films
+            await w.films.sync()
+            assert len(w.films.films) == 2
+            await w.ask('admin/remove', {'id': joined['id']}, user=1, status=400)   # it has a file
+            await w.ask('admin/remove', {'id': two['id']}, user=1)
+            assert await w.db.app_films.count_documents({}) == 1
+            await w.ask('save', {'id': joined['id'], 'on': True})
+            assert [f['id'] for f in (await w.ask('mine'))['films']] == [joined['id']]
+            await w.ask('save', {'id': joined['id'], 'on': False})
+            assert (await w.ask('mine'))['films'] == []
+    run(work)
+
+
+@needs_db
+def test_page_files():
+    async def work():
+        async with World() as w:
+            for path in ('/app', '/app/app.js', '/app/app.css'):
+                r = await w.http.get(path)
+                assert r.status == 200 and len(await r.text()) > 500
+                assert (await w.http.get(path, headers={'If-None-Match': r.headers['ETag']})).status == 304
+            assert (await w.http.get('/app/../info.py')).status == 404
+    run(work)

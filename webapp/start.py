@@ -1,0 +1,52 @@
+"""Connects the app to the running bot."""
+import asyncio
+import logging
+from types import SimpleNamespace
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from database.ia_filterdb import Media, Media2, db, get_file_details
+from info import ADMINS, APP_MODE, BOT_TOKEN, CHNL_LNK, CUSTOM_FILE_CAPTION, GRP_LNK, IS_VERIFY, PROTECT_CONTENT, TMDB_API_KEY
+from utils import get_size, is_subscribed, temp
+from .films import Films
+from .routes import add_app
+from .tmdb import TMDB
+
+logger = logging.getLogger(__name__)
+
+
+def sender(bot):
+    async def send(user, file_id):
+        person = SimpleNamespace(from_user=SimpleNamespace(id=user['id']))
+        # Joining and verifying have their own steps in the chat, so those people go there first.
+        if IS_VERIFY or not await is_subscribed(bot, person):
+            return False
+        found = await get_file_details(file_id)
+        if not found:
+            return False
+        file = found[0]
+        caption = file.caption or file.file_name
+        if CUSTOM_FILE_CAPTION:
+            try:
+                caption = CUSTOM_FILE_CAPTION.format(file_name=file.file_name, file_size=get_size(file.file_size), file_caption=file.caption or '')
+            except Exception:
+                logger.exception('CUSTOM_FILE_CAPTION has a mistake')
+        try:
+            await bot.send_cached_media(
+                chat_id=user['id'], file_id=file_id, caption=caption, protect_content=PROTECT_CONTENT,
+                reply_markup=InlineKeyboardMarkup([
+                    [InlineKeyboardButton('📺 𝗠𝗼𝘃𝗶𝗲 𝗚𝗿𝗼𝘂𝗽 🎭', url=GRP_LNK)],
+                    [InlineKeyboardButton('🎬 𝗡𝗲𝘄 𝗢𝘁𝘁 𝗠𝗼𝘃𝗶𝗲𝘀 🍿', url=CHNL_LNK)]]))
+            return True
+        except Exception as e:
+            # Most often the person has not started the bot, or blocked it.
+            logger.warning(f'App could not send a file directly: {type(e).__name__}')
+            return False
+    return send
+
+
+async def start_app(bot, web_app):
+    films = Films(db, [Media.collection, Media2.collection], TMDB(TMDB_API_KEY) if TMDB_API_KEY else None)
+    await films.load()
+    add_app(web_app, films, bot_token=BOT_TOKEN, bot_name=lambda: temp.U_NAME, admins=ADMINS, everyone=APP_MODE == 'everyone',
+            banned=lambda: temp.BANNED_USERS, send=sender(bot))
+    bot.app_task = asyncio.create_task(films.run())
+    logger.info(f'Film app is on for {APP_MODE}')

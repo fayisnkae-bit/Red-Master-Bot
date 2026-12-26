@@ -13,7 +13,7 @@ from pyrogram import Client, raw, __version__
 from pyrogram.raw.all import layer
 from database.ia_filterdb import Media, Media2, choose_mediaDB, db as clientDB
 from database.users_chats_db import db
-from info import SESSION, API_ID, API_HASH, BOT_TOKEN, LOG_STR, LOG_CHANNEL, SECONDDB_URI, PORT
+from info import SESSION, API_ID, API_HASH, BOT_TOKEN, LOG_STR, LOG_CHANNEL, SECONDDB_URI, PORT, APP_MODE
 from utils import temp
 from typing import Union, Optional, AsyncGenerator
 from pyrogram import types
@@ -85,7 +85,14 @@ class Bot(Client):
         now = datetime.now(tz)
         time = now.strftime("%H:%M:%S %p")
         await self.send_message(chat_id=LOG_CHANNEL, text=script.RESTART_TXT.format(today, time))
-        app = web.AppRunner(await web_server())
+        site = await web_server()
+        if APP_MODE != 'off':
+            try:
+                from webapp.start import start_app
+                await start_app(self, site)
+            except Exception:
+                logging.exception("The film app could not start. The bot runs without it.")
+        app = web.AppRunner(site)
         await app.setup()
         bind_address = "0.0.0.0"
         await web.TCPSite(app, bind_address, PORT).start()

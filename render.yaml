@@ -24,3 +24,9 @@ services:
         sync: false
       - key: SECONDDB_URI
         sync: false
+      # The film app: off, admins or everyone
+      - key: APP_MODE
+        value: "off"
+      # Optional. Posters, stories and trailers for the film app, from themoviedb.org
+      - key: TMDB_API_KEY
+        sync: false

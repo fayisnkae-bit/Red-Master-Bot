@@ -73,6 +73,14 @@ DELETE_CHANNELS = [int(dch) if id_pattern.search(dch) else dch for dch in enviro
 MAX_B_TN = environ.get("MAX_B_TN", "5")
 MAX_BTN = is_enabled((environ.get('MAX_BTN', "True")), True)
 PORT = environ.get("PORT", "8080")
+
+# Film app (Telegram Mini App): off, admins (only admins can open it) or everyone
+APP_MODE = environ.get('APP_MODE', 'off').strip().lower()
+if APP_MODE not in ('off', 'admins', 'everyone'):
+    raise SystemExit("APP_MODE must be off, admins or everyone.")
+APP_URL = environ.get('APP_URL', '').strip() or (environ.get('RENDER_EXTERNAL_URL', '').rstrip('/') + '/app' if environ.get('RENDER_EXTERNAL_URL') else '')
+TMDB_API_KEY = environ.get('TMDB_API_KEY', '').strip()
+
 GRP_LNK = environ.get('GRP_LNK', 'https://t.me/+eh8kfm_AKC5mMTAx')
 CHNL_LNK = environ.get('CHNL_LNK', 'https://t.me/New_MoviesFile')
 MSG_ALRT = environ.get('MSG_ALRT', 'Wʜᴀᴛ Aʀᴇ Yᴏᴜ Lᴏᴏᴋɪɴɢ Aᴛ ?')
