@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import time
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 import aiohttp
@@ -27,7 +28,8 @@ REDS = ('‹ Back', '✘', '✕', '⚑', '⚠️', '🔐 Close', 'Reject ', 'No,
 RED_WORDS = {'close', 'none of these', 'cancel', 'back', 'delete', 'unavailable'}
 GREEN_WORDS = {'yes', 'uploaded', 'verify', 'get file'}
 _sent = {}  # Picture name -> Telegram's file id, so each picture is uploaded once
-_state = {'session': None, 'off_until': 0}
+_state = {'session': None, 'off_until': 0, 'store': None}
+KEEP_OPEN = 25  # Seconds between small calls that keep the connection to Telegram open
 
 
 class Refused(Exception):
@@ -133,23 +135,37 @@ def _picture(photo):
     return photo, PICTURES / f'{photo}.jpg'
 
 
-async def _call(method, fields, photo=None):
-    if time.time() < _state['off_until']:
-        raise Refused('off for a minute')
-    if _state['session'] is None or _state['session'].closed:
-        _state['session'] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20, connect=5))
+def _form(fields, photo):
     form = aiohttp.FormData()
     for key, value in fields.items():
         form.add_field(key, value if isinstance(value, str) else json.dumps(value))
     if photo is not None:
         form.add_field('photo', photo, filename='photo.jpg', content_type='image/jpeg')
+    return form
+
+
+async def _call(method, fields, photo=None):
+    if time.time() < _state['off_until']:
+        raise Refused('off for a minute')
+    if _state['session'] is None or _state['session'].closed:
+        # Telegram is far away, so a new connection takes long. Open ones are kept.
+        _state['session'] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20, connect=5),
+                                                  connector=aiohttp.TCPConnector(keepalive_timeout=KEEP_OPEN * 3, ttl_dns_cache=600))
+    began = time.monotonic()
     # Errors are logged by name only: their text can hold the address, and the address holds the bot's token.
-    try:
-        async with _state['session'].post(f'{API}/bot{BOT_TOKEN}/{method}', data=form) as response:
-            answer = await response.json(content_type=None)
-    except Exception as e:
-        _state['off_until'] = time.time() + 60
-        raise Refused(type(e).__name__) from None
+    for again in (True, False):
+        try:
+            async with _state['session'].post(f'{API}/bot{BOT_TOKEN}/{method}', data=_form(fields, photo)) as response:
+                answer = await response.json(content_type=None)
+            break
+        except aiohttp.ServerDisconnectedError:  # Telegram closed a connection that was open for long
+            if not again:
+                raise Refused('ServerDisconnectedError') from None
+        except Exception as e:
+            _state['off_until'] = time.time() + 60
+            raise Refused(type(e).__name__) from None
+    if method != 'getMe':
+        logger.info(f"{method}{' with a new picture' if photo else ''} took {time.monotonic() - began:.2f} s")
     if not isinstance(answer, dict) or not answer.get('ok'):
         raise Refused(str((answer or {}).get('description', 'no answer')) if isinstance(answer, dict) else 'no answer')
     return answer['result']
@@ -167,10 +183,12 @@ async def _with_picture(method, fields, photo, media=None):
         except Refused as e:
             if file_id and 'file' in str(e):
                 _sent.pop(name, None)
+                _save(name, None)
                 continue
             raise
-        if name and isinstance(result, dict) and result.get('photo'):
+        if name and isinstance(result, dict) and result.get('photo') and not file_id:
             _sent[name] = result['photo'][-1]['file_id']
+            _save(name, _sent[name])
         return result
 
 
@@ -261,7 +279,58 @@ async def fetch(url, most=6_000_000):
         return None
 
 
+def _version():
+    """It changes when the pictures or the way they are drawn change, so that old ones are not shown."""
+    number = 0
+    for path in (Path(__file__).with_name('draw.py'), *sorted(PICTURES.iterdir())):
+        number = zlib.crc32(path.read_bytes(), number)
+    return number
+
+
+def _save(name, file_id):
+    store = _state['store']
+    if store:
+        collection, version = store
+        soon(collection.replace_one({'_id': name}, {'_id': name, 'file_id': file_id, 'version': version}, upsert=True) if file_id
+             else collection.delete_one({'_id': name}))
+
+
+async def begin(collection):
+    """Remember uploaded pictures after a restart, and keep the connection to Telegram open."""
+    version = await asyncio.to_thread(_version)
+    _state['store'] = collection, version
+    try:
+        await collection.delete_many({'version': {'$ne': version}})
+        async for row in collection.find():
+            _sent[row['_id']] = row['file_id']
+        logger.info(f'{len(_sent)} pictures are uploaded already')
+    except Exception as e:
+        logger.warning(f'The uploaded pictures could not be read: {type(e).__name__}')
+
+    async def keep_open():
+        while True:
+            try:
+                await _call('getMe', {})
+            except Refused:
+                pass
+            await asyncio.sleep(KEEP_OPEN)
+    soon(keep_open())
+
+
 _later = set()
+
+
+def soon(step):
+    """Do something without waiting for it."""
+    async def run():
+        try:
+            await step
+        except Exception as e:
+            logger.info(f'A small step did not work: {type(e).__name__}')
+    task = asyncio.create_task(run())
+    _later.add(task)
+    task.add_done_callback(_later.discard)
+    return task
 
 
 def later(seconds, *steps):

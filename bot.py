@@ -22,7 +22,7 @@ from datetime import date, datetime
 import pytz
 from aiohttp import ClientSession, ClientTimeout, web
 from plugins import web_server
-from look.ui import Coloured
+from look.ui import Coloured, begin
 from sample_info import tempDict
 
 
@@ -71,6 +71,7 @@ class Bot(Coloured, Client):
         else:
             logging.info(f"Since primary DB have enough space ({free_dbSize}MB) left, It will be used for storing datas.")
         await choose_mediaDB()
+        await begin(clientDB.bot_pictures)
         me = await self.get_me()
         if not me.username:
             me.username = await self.find_username()

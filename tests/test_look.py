@@ -125,6 +125,7 @@ class Bot:
                 for handler, _ in getattr(thing, 'handlers', []) if inspect.isfunction(thing) else []:
                     if isinstance(handler, kind) and await handler.check(self, update):
                         await handler.callback(self, update)
+                        await asyncio.sleep(.01)  # Answers to buttons are not waited for
                         return list(self.calls)
         raise AssertionError('Nobody answered')
 
@@ -197,12 +198,12 @@ async def everything():
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
         assert 'Hello Boss 👋' in call.text and words(call) == [['🌐 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
-        assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'success' and button(call, 'Search')['style'] == 'primary'
+        assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
         assert button(call, 'Help')['style'] == button(call, 'Add to group')['style'] == 'danger'
         call = find(await bot.write(ANU, '/start'), 'sendPhoto')[0]
         assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
         assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the film name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text
-        assert (await bot.press(ANU, 'find'))[-1].more['reply_markup'].placeholder
+        assert find(await bot.press(ANU, 'find'), 'plain')[0].more['reply_markup'].placeholder
 
         # 2. New films
         call = find(await bot.press(ANU, 'new#0#'), 'editMessageMedia')[0]
@@ -415,7 +416,7 @@ async def everything():
         assert 'Only admins' in (await bot.press(ANU, 'admin'))[0].text
         assert (await bot.press(ANU, 'help', GROUP))[0].url.endswith('?start=help')
         # A problem someone writes
-        prompt = (await bot.press(ANU, 'rp'))[-1]
+        prompt = find(await bot.press(ANU, 'rp'), 'plain')[0]
         asked = types.Message(id=prompt.id, chat=bot.place(ANU), from_user=types.User(id=1, is_self=True), text=re.sub('<.*?>', '', prompt.text), client=bot)
         calls = await bot.write(ANU, 'The sound is <bad>', reply_to_message=asked)
         assert 'The sound is &lt;bad&gt;' in calls[0].text and 'Thank you' in calls[-1].text
@@ -485,5 +486,50 @@ def test_colours():
         finally:
             await ui._state['session'].close()
             ui._state['session'], ui.API = None, before
+            await server.close()
+    LOOP.run_until_complete(check())
+
+
+def test_pictures_are_remembered():
+    """After a restart, a picture that was uploaded before is not uploaded again, unless it changed."""
+    async def check():
+        bot = Bot()
+        server = TestServer(app := web.Application())
+        app.router.add_post('/bot{token}/getMe', lambda request: web.json_response({'ok': True, 'result': {}}))
+        app.router.add_post('/bot{token}/{method}', bot.api)
+        await server.start_server()
+        ui.API, before = str(server.make_url('')).rstrip('/'), ui.API
+        shelf = chat.db.test_pictures
+        await shelf.delete_many({})
+
+        async def restart():
+            for task in list(ui._later):
+                task.cancel()
+            if ui._state['session']:
+                await ui._state['session'].close()
+            ui._sent.clear()
+            ui._state.update(session=None, off_until=0)
+            await ui.begin(shelf)
+            bot.calls.clear()
+        try:
+            await restart()
+            await ui.send(bot, ANU, 'x', [], 'welcome')
+            await asyncio.sleep(.2)
+            assert isinstance(bot.calls[0].picture, bytes) and await shelf.count_documents({}) == 1
+            await restart()
+            await ui.send(bot, ANU, 'x', [], 'welcome')
+            assert bot.calls[0].picture == 'known'
+            await shelf.update_many({}, {'$set': {'version': 1}})  # The pictures changed
+            await restart()
+            await ui.send(bot, ANU, 'x', [], 'welcome')
+            assert isinstance(bot.calls[0].picture, bytes)
+        finally:
+            for task in list(ui._later):
+                task.cancel()
+            await shelf.drop()
+            await ui._state['session'].close()
+            ui._sent.clear()
+            ui._state.update(session=None, store=None)
+            ui.API = before
             await server.close()
     LOOP.run_until_complete(check())

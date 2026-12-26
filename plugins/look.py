@@ -16,7 +16,7 @@ reported = {}
 
 async def show(client, query, view):
     photo, text, rows = view
-    await query.answer()
+    ui.soon(query.answer())
     await ui.edit(client, query.message, text, rows, photo)
 
 
@@ -53,14 +53,14 @@ async def how(client, query):
 
 @Client.on_callback_query(filters.regex(r'^find$'))
 async def find(client, query):
-    await query.answer()
+    ui.soon(query.answer())
     await client.send_message(query.message.chat.id, f'<b>{FIND_TEXT}</b>\nFor example: Sintel 2010', reply_markup=ForceReply(placeholder='Film name and year'),
                               parse_mode=ui.ParseMode.HTML)
 
 
 @Client.on_callback_query(filters.regex(r'^rp$'))
 async def ask_report(client, query):
-    await query.answer()
+    ui.soon(query.answer())
     await client.send_message(query.message.chat.id, f'<b>{REPORT_TEXT}</b>\nWrite the problem in one message. If it is about a film, write its name too.',
                               reply_markup=ForceReply(placeholder='What is the problem?'), parse_mode=ui.ParseMode.HTML)
 
@@ -100,7 +100,7 @@ async def my_list(client, message):
 @Client.on_callback_query(filters.regex(r'^nl#'))
 async def list_languages(client, query):
     if await listed(query):
-        await query.answer()
+        ui.soon(query.answer())
         await ui.edit_buttons(client, query.message, chat.new_languages(query.data.split('#')[1]))
 
 
@@ -112,7 +112,7 @@ async def open_film(client, query):
     film = temp.APP.visible(film_id)
     if not film or not chat.film_files(film):
         return await query.answer('This film is not here any more.', show_alert=True)
-    await query.answer()
+    ui.soon(query.answer())
     await chat.film_view(client, query.message, query.from_user, film, '#'.join(where))
 
 
@@ -147,14 +147,14 @@ async def other_files(client, query):
     file_id, films = query.data[3:], temp.APP
     film = film_of(films, file_id) if films is not None else None
     if film and film['getfile']:
-        await query.answer()
+        ui.soon(query.answer())
         return await chat.film_view(client, query.message, query.from_user, film)
     found = await get_file_details(file_id)
     file = read(file_id, found[0].file_name, found[0].file_size, found[0].caption) if found else None
     files = (await chat.search(chat.SOURCES, file.title, False))[0] if file and file.clear else []
     if len(files) < 2:
         return await query.answer('There are no other files of this film.', show_alert=True)
-    await query.answer()
+    ui.soon(query.answer())
     results = await chat.make_results(query.message.chat, f'{query.message.chat.id}-{query.message.id}o', query.from_user.id, files, search=file.title)
     await ui.send(client, query.message.chat.id, results.text(mention(query.from_user)), await chat.result_rows(query.message.chat, results))
 
@@ -189,7 +189,7 @@ async def change_results(client, query):
     elif what in ('sl', 'sq'):
         setattr(results, 'lang' if what == 'sl' else 'q', value[0])
         results.page = 0
-    await query.answer()
+    ui.soon(query.answer())
     if what in ('ql', 'lg'):
         return await chat.show_choices(client, query, results, 'language' if what == 'lg' else 'quality')
     await chat.show_results(client, query, results, back=what != 'pg')
@@ -225,13 +225,13 @@ async def suggestion(client, query):
     message = query.message.reply_to_message or query.message
     place = query.message.chat
     if film and chat.film_files(film):
-        await query.answer()
+        ui.soon(query.answer())
         message.from_user = query.from_user
         await chat.send_results(client, message, chat.film_files(film), film=film, search=asked.title)
     elif film_id:
         return await query.answer('This film is not here any more.', show_alert=True)
     else:
-        await query.answer()
+        ui.soon(query.answer())
         await chat.not_here(client, place, query.from_user, asked, message.id)
     await client.delete_messages(place.id, query.message.id)
 
@@ -262,7 +262,7 @@ async def tell_me(client, query):
 async def shut(client, query):
     asked = await chat.find_state(client, query, query.data.split('#')[1], chat.Asked)
     if asked and await yours(query, asked):
-        await query.answer()
+        ui.soon(query.answer())
         await client.delete_messages(query.message.chat.id, query.message.id)
 
 

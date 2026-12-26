@@ -18,7 +18,7 @@ def home(user):
     listed = temp.APP is not None
     return 'welcome', (f'<b>Hello {name_of(user)} 👋</b>\nWhat do you want to watch tonight?\n'
                        '<blockquote>✍️ Write a film name, like <b>Sintel 2010</b></blockquote>'), [
-        [b('🌐 Open Movies Website 🍿', app=APP_URL)] if may_use_app(user.id) else [],
+        [b('🌐 Open Movies Website 🍿', app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
         [b('🔔 My alerts', 'al')] if listed else [],
         [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)],
