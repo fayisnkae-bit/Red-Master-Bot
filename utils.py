@@ -687,7 +687,7 @@ async def send_all(bot, userid, files, ident):
                         InlineKeyboardButton('Sᴜᴘᴘᴏʀᴛ Gʀᴏᴜᴘ', url=GRP_LNK),
                         InlineKeyboardButton('Uᴘᴅᴀᴛᴇs Cʜᴀɴɴᴇʟ', url=CHNL_LNK)
                     ],[
-                        InlineKeyboardButton("Bᴏᴛ Oᴡɴᴇʀ", url="https://t.me/KL10Admin")
+                        InlineKeyboardButton("Bᴏᴛ Oᴡɴᴇʀ", url="https://t.me/Master4_Admin")
                         ]
                     ]
                 )
