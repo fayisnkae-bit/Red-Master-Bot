@@ -61,6 +61,9 @@ async def start(client, message, joined=None):
         if joined:
             await message.reply(f"✅ Thank you for joining, {joined}! Now write a film name.", parse_mode=enums.ParseMode.HTML)
             return
+    if data == 'website':
+        await ui.send(client, user.id, *pages.website(user, True))
+        return
     if data in ('', 'hi', 'subscribe', 'error', 'okay', 'help'):
         photo, text, rows = pages.page('help' if data == 'help' else 'start', user)
         await ui.send(client, user.id, text, rows, photo)

@@ -135,16 +135,16 @@ def _picture(photo):
     return photo, PICTURES / f'{photo}.jpg'
 
 
-def _form(fields, photo):
+def _form(fields, photo, part='photo'):
     form = aiohttp.FormData()
     for key, value in fields.items():
         form.add_field(key, value if isinstance(value, str) else json.dumps(value))
     if photo is not None:
-        form.add_field('photo', photo, filename='photo.jpg', content_type='image/jpeg')
+        form.add_field(part, photo, filename='photo.jpg', content_type='image/jpeg')
     return form
 
 
-async def _call(method, fields, photo=None):
+async def _call(method, fields, photo=None, part='photo'):
     if time.time() < _state['off_until']:
         raise Refused('off for a minute')
     if _state['session'] is None or _state['session'].closed:
@@ -155,7 +155,7 @@ async def _call(method, fields, photo=None):
     # Errors are logged by name only: their text can hold the address, and the address holds the bot's token.
     for again in (True, False):
         try:
-            async with _state['session'].post(f'{API}/bot{BOT_TOKEN}/{method}', data=_form(fields, photo)) as response:
+            async with _state['session'].post(f'{API}/bot{BOT_TOKEN}/{method}', data=_form(fields, photo, part)) as response:
                 answer = await response.json(content_type=None)
             break
         except aiohttp.ServerDisconnectedError:  # Telegram closed a connection that was open for long

@@ -22,7 +22,7 @@ from datetime import date, datetime
 import pytz
 from aiohttp import ClientSession, ClientTimeout, web
 from plugins import web_server
-from look.ui import Coloured, begin
+from look.ui import Coloured, begin, soon
 from sample_info import tempDict
 
 
@@ -94,6 +94,8 @@ class Bot(Coloured, Client):
                 await start_app(self, site)
             except Exception:
                 logging.exception("The film app could not start. The bot runs without it.")
+        from look.menu import set_up
+        soon(set_up(clientDB.app_settings))
         app = web.AppRunner(site)
         await app.setup()
         bind_address = "0.0.0.0"

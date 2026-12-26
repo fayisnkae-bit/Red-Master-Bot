@@ -54,8 +54,31 @@ async def how(client, query):
 @Client.on_callback_query(filters.regex(r'^find$'))
 async def find(client, query):
     ui.soon(query.answer())
-    await client.send_message(query.message.chat.id, f'<b>{FIND_TEXT}</b>\nFor example: Sintel 2010', reply_markup=ForceReply(placeholder='Film name and year'),
-                              parse_mode=ui.ParseMode.HTML)
+    await ask_name(client, query.message.chat.id)
+
+
+async def ask_name(client, chat_id, reply_to=None):
+    await client.send_message(chat_id, f'<b>{FIND_TEXT}</b>\nFor example: Sintel 2010', parse_mode=ui.ParseMode.HTML, reply_to_message_id=reply_to,
+                              reply_markup=ForceReply(selective=bool(reply_to), placeholder='Film name and year'))
+
+
+# The list behind /
+
+@Client.on_message(filters.command('search') & filters.incoming)
+async def search(client, message):
+    name = message.text.partition(' ')[2].strip()
+    if not name:
+        return await ask_name(client, message.chat.id, None if chat.private(message.chat) else message.id)
+    from plugins.pm_filter import give_filter  # It loads after this file
+    message.text = type(message.text)(name)
+    await give_filter(client, message)  # The same as writing the name, with the group's own settings
+
+
+@Client.on_message(filters.command('website') & filters.incoming)
+async def website(client, message):
+    if message.from_user:
+        private = chat.private(message.chat)
+        await ui.send(client, message.chat.id, *pages.website(message.from_user, private), reply_to=None if private else message.id)
 
 
 @Client.on_callback_query(filters.regex(r'^rp$'))

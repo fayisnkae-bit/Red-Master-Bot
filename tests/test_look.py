@@ -204,6 +204,16 @@ async def everything():
         assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
         assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the film name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text
         assert find(await bot.press(ANU, 'find'), 'plain')[0].more['reply_markup'].placeholder
+        # The list behind /
+        assert (await bot.write(ANU, '/search'))[0].more['reply_markup'].placeholder
+        call = (await bot.write(ANU, '/search', GROUP))[0]
+        assert call.more['reply_markup'].selective and call.more['reply_to_message_id']
+        typed = [(await bot.write(ANU, x, GROUP))[-1] for x in ('Sintel', '/search Sintel')]
+        assert typed[0].text == typed[1].text and len(typed[0].rows) == len(typed[1].rows) > 1
+        assert button((await bot.write(BOSS, '/website'))[0], 'Open Movies')['web_app']
+        assert button((await bot.write(BOSS, '/website', GROUP))[0], 'Open Movies')['url'].endswith('?start=website')
+        assert button((await bot.write(BOSS, '/start website'))[0], 'Open Movies')['web_app']
+        assert 'not open' in (await bot.write(ANU, '/website'))[0].text and not bot.calls[0].rows
 
         # 2. New films
         call = find(await bot.press(ANU, 'new#0#'), 'editMessageMedia')[0]
@@ -530,6 +540,54 @@ def test_pictures_are_remembered():
             await ui._state['session'].close()
             ui._sent.clear()
             ui._state.update(session=None, store=None)
+            ui.API = before
+            await server.close()
+    LOOP.run_until_complete(check())
+
+
+def test_menu():
+    """The menu and profile are set at the start. Texts and the picture only when they changed, so changes in BotFather are kept."""
+    from look import menu
+    assert len(menu.DESCRIPTION) <= 512 and len(menu.ABOUT) <= 120
+
+    async def check():
+        calls, broken = [], set()
+
+        async def api(request):
+            form, method = dict(await request.post()), request.match_info['method']
+            if 'file' in form:
+                form['file'] = form['file'].file.read()
+            calls.append((method, {k: v if not isinstance(v, str) or v[:1] not in '{[' else json.loads(v) for k, v in form.items()}))
+            return web.json_response({'ok': False, 'description': 'no'} if method in broken else {'ok': True, 'result': True})
+        server = TestServer(app := web.Application())
+        app.router.add_post('/bot{token}/{method}', api)
+        await server.start_server()
+        ui.API, before = str(server.make_url('')).rstrip('/'), ui.API
+        ui._state.update(session=None, off_until=0)
+        shelf, was = chat.db.test_settings, temp.APP
+        await shelf.delete_many({})
+        temp.APP = True
+        try:
+            broken.add('setMyProfilePhoto')
+            await menu.set_up(shelf)
+            lists = {json.dumps(x['scope']): [c['command'] for c in x['commands']] for m, x in calls if m == 'setMyCommands'}
+            assert lists[json.dumps({'type': 'all_private_chats'})] == ['start', 'search', 'status']
+            assert lists[json.dumps({'type': 'all_group_chats'})] == ['start', 'search']
+            assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['website', 'start', 'search', 'status']
+            buttons = {x.get('chat_id'): x['menu_button']['type'] for m, x in calls if m == 'setChatMenuButton'}
+            assert buttons[None] == 'commands' and buttons[str(BOSS)] == 'web_app'
+            photo = next(x for m, x in calls if m == 'setMyProfilePhoto')
+            assert photo['photo'] == {'type': 'static', 'photo': 'attach://file'} and photo['file'] == menu.PICTURE.read_bytes()
+            for again in (['setMyProfilePhoto'], []):  # What failed is tried again, the rest is not
+                calls.clear()
+                broken.clear()
+                await menu.set_up(shelf)
+                assert [m for m, _ in calls if m not in ('setMyCommands', 'setChatMenuButton')] == again
+        finally:
+            temp.APP = was
+            await shelf.drop()
+            await ui._state['session'].close()
+            ui._state.update(session=None)
             ui.API = before
             await server.close()
     LOOP.run_until_complete(check())

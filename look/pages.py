@@ -25,6 +25,14 @@ def home(user):
         [b('❔ Help', 'help', style=RED), b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
 
 
+def website(user, private):
+    """The answer to /website. Telegram does not allow buttons that open an app in groups, so there it goes through the bot's chat."""
+    if not may_use_app(user.id):
+        return '<b>🌐 Movies Website</b>\nIt is not open for everyone yet. Write a film name here to get a film.', []
+    words = '🌐 Open Movies Website 🍿'
+    return '<b>🌐 Movies Website</b>\nTap the button to open it.', [[b(words, app=APP_URL, style=RED) if private else b(words, url=bot_link('website'), style=RED)]]
+
+
 def in_group(user):
     """The answer to /start in a group, and the text under a new member's ticket."""
     return (f'<b>Hello {name_of(user)} 👋</b>\nGood to have you here.\n\nTo get a film, write its name in this group.\n'
@@ -72,7 +80,7 @@ PAGES = {
     'store_file': ('owners', commands('📦 File links', ('/link', 'a link for one file'), ('/batch', 'one link for many files'), ('/plink', 'like /link, but nobody can forward the file'),
                                       ('/pbatch', 'like /batch, but nobody can forward the files'), note='Make a link that sends a file to everyone who opens it.\n'),
                    lambda: [back('owners')]),
-    'extra': ('owners', commands('🧰 More commands', ('/id', 'the ID of a person or group'), ('/info', 'about a person'), ('/imdb', 'about a film'), ('/search', 'about a film'),
+    'extra': ('owners', commands('🧰 More commands', ('/id', 'the ID of a person or group'), ('/info', 'about a person'), ('/imdb', 'about a film'),
                                  ('/mylist', 'the films you saved')), lambda: [back('owners')]),
     'about': ('about', f'<b>MASTER 4.0</b>\nFilms in your language.\n\nOwner: @{APP_ADMIN}\n\n'
               'Pictures: “Sintel” and “Tears of Steel”, © Blender Foundation, '

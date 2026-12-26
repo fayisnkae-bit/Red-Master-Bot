@@ -1,0 +1,64 @@
+"""What people see around the chat: the button beside the message box, the list behind /, the description, the about text and the bot's picture."""
+import logging
+import zlib
+from pathlib import Path
+from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL
+from .pages import may_use_app
+from .ui import Refused, _call
+
+logger = logging.getLogger(__name__)
+PICTURE = Path(__file__).parent.parent / 'about' / 'bot.jpg'
+WEBSITE = ('website', '🌐 Open Movies Website 🍿')
+START = ('start', '🏠 Start')
+SEARCH = ('search', '🔍 Search movies')
+STATUS = ('status', '📊 Status')
+
+# People see this before they press Start. At most 512 letters.
+DESCRIPTION = '''🎬 Welcome to MASTER 4.0
+
+Find films in your language, here in Telegram.
+
+🔍 Write a film name
+🎞 Choose the language and quality
+📥 Get your file
+
+👇 Tap START to begin'''
+# On the bot's profile, and in links to the bot. At most 120 letters.
+ABOUT = f'🎬 Films in your language. Write a film name and get your file.\n💬 Admin: @{APP_ADMIN}'
+
+
+async def _try(method, fields, photo=None, part='photo'):
+    try:
+        await _call(method, fields, photo, part)
+        return True
+    except Refused as e:
+        logger.warning(f'{method} did not work: {e}')
+        return False
+
+
+def _list(*commands):
+    return [{'command': name, 'description': words} for name, words in commands]
+
+
+async def set_up(settings):
+    """`settings` is the collection that remembers what was set, so that later changes in BotFather are kept."""
+    website = {'type': 'web_app', 'text': '🌐 Movies Website', 'web_app': {'url': APP_URL}}
+    everyone = may_use_app(0)
+    await _try('setMyCommands', {'commands': _list(*([WEBSITE] if everyone else []), START, SEARCH, STATUS), 'scope': {'type': 'all_private_chats'}})
+    await _try('setMyCommands', {'commands': _list(*([WEBSITE] if everyone else []), START, SEARCH), 'scope': {'type': 'all_group_chats'}})
+    await _try('setChatMenuButton', {'menu_button': website if everyone else {'type': 'commands'}})
+    for admin in (x for x in ADMINS if isinstance(x, int)):
+        allowed = may_use_app(admin)
+        # This does not work for an admin who never started the bot. The others still get theirs.
+        await _try('setMyCommands', {'commands': _list(*([WEBSITE] if allowed else []), START, SEARCH, STATUS), 'scope': {'type': 'chat', 'chat_id': admin}})
+        await _try('setChatMenuButton', {'chat_id': str(admin), 'menu_button': website if allowed else {'type': 'commands'}})
+
+    picture = PICTURE.read_bytes()
+    done = await settings.find_one({'_id': 'profile'}) or {}
+    for name, mark, step in (
+            ('description', DESCRIPTION, ('setMyDescription', {'description': DESCRIPTION})),
+            ('about', ABOUT, ('setMyShortDescription', {'short_description': ABOUT})),
+            ('picture', zlib.crc32(picture), ('setMyProfilePhoto', {'photo': {'type': 'static', 'photo': 'attach://file'}}, picture, 'file'))):
+        if done.get(name) != mark and await _try(*step):
+            await settings.update_one({'_id': 'profile'}, {'$set': {name: mark}}, upsert=True)
+    logger.info(f'The menu is set. The website is open for {APP_MODE}')
