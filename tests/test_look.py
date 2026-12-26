@@ -572,9 +572,9 @@ def test_menu():
             broken.add('setMyProfilePhoto')
             await menu.set_up(shelf)
             lists = {json.dumps(x['scope']): [c['command'] for c in x['commands']] for m, x in calls if m == 'setMyCommands'}
-            assert lists[json.dumps({'type': 'all_private_chats'})] == ['start', 'search', 'status']
+            assert lists[json.dumps({'type': 'all_private_chats'})] == ['start', 'search', 'status', 'mylist']
             assert lists[json.dumps({'type': 'all_group_chats'})] == ['start', 'search']
-            assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['website', 'start', 'search', 'status']
+            assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['website', 'start', 'search', 'status', 'mylist']
             buttons = {x.get('chat_id'): x['menu_button']['type'] for m, x in calls if m == 'setChatMenuButton'}
             assert buttons[None] == buttons[str(BOSS)] == 'commands'
             photo = next(x for m, x in calls if m == 'setMyProfilePhoto')

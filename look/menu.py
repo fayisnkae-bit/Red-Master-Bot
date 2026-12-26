@@ -9,9 +9,10 @@ from .ui import Refused, _call
 logger = logging.getLogger(__name__)
 PICTURE = Path(__file__).parent.parent / 'about' / 'bot.jpg'
 WEBSITE = ('website', '🌐 Open Movies Website 🍿')
-START = ('start', '🏠 Start')
-SEARCH = ('search', '🔍 Search movies')
-STATUS = ('status', '📊 Status')
+START = ('start', '🏠 Start – check if I am alive')
+SEARCH = ('search', '🔍 Search movies and series')
+STATUS = ('status', '📊 Status – total files and users')
+MY_LIST = ('mylist', '📋 My list – films you saved')
 
 
 def bold(words):
@@ -51,13 +52,13 @@ async def set_up(settings):
     """`settings` is the collection that remembers what was set, so that later changes in BotFather are kept."""
     menu = {'type': 'commands'}  # The Menu button, which opens the list
     everyone = may_use_app(0)
-    await _try('setMyCommands', {'commands': _list(*([WEBSITE] if everyone else []), START, SEARCH, STATUS), 'scope': {'type': 'all_private_chats'}})
+    await _try('setMyCommands', {'commands': _list(*([WEBSITE] if everyone else []), START, SEARCH, STATUS, MY_LIST), 'scope': {'type': 'all_private_chats'}})
     await _try('setMyCommands', {'commands': _list(*([WEBSITE] if everyone else []), START, SEARCH), 'scope': {'type': 'all_group_chats'}})
     await _try('setChatMenuButton', {'menu_button': menu})
     for admin in (x for x in ADMINS if isinstance(x, int)):
         allowed = may_use_app(admin)
         # This does not work for an admin who never started the bot. The others still get theirs.
-        await _try('setMyCommands', {'commands': _list(*([WEBSITE] if allowed else []), START, SEARCH, STATUS), 'scope': {'type': 'chat', 'chat_id': admin}})
+        await _try('setMyCommands', {'commands': _list(*([WEBSITE] if allowed else []), START, SEARCH, STATUS, MY_LIST), 'scope': {'type': 'chat', 'chat_id': admin}})
         await _try('setChatMenuButton', {'chat_id': str(admin), 'menu_button': menu})
 
     picture = PICTURE.read_bytes()
