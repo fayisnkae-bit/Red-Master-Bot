@@ -1,4 +1,5 @@
 """The buttons and pages of the bot's look. This file loads before pm_filter, so its buttons are answered here."""
+import re
 import time
 from pyrogram import Client, filters
 from pyrogram.types import ForceReply
@@ -74,7 +75,7 @@ async def search(client, message):
     await give_filter(client, message)  # The same as writing the name, with the group's own settings
 
 
-@Client.on_message(filters.command('website') & filters.incoming)
+@Client.on_message((filters.command('website') | filters.private & filters.regex(f'^{re.escape(pages.OPEN)}$')) & filters.incoming)
 async def website(client, message):
     if message.from_user:
         private = chat.private(message.chat)

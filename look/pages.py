@@ -1,9 +1,12 @@
 """The bot's pages in a private chat: welcome, help, and the pages for group owners and admins."""
 from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL, CHNL_LNK, GRP_LNK
 from utils import temp
-from .ui import RED, b, bold, name_of
+from .ui import RED, b, bold, name_of, send_keys
 
 ADMIN = f'https://t.me/{APP_ADMIN}'
+
+
+OPEN = '📺 Open Movies Website 🍿'
 
 
 def may_use_app(user_id):
@@ -19,19 +22,25 @@ def home(user):
     return 'welcome', (f"{bold('🎟 YOUR MOVIE TICKET')}\n\n{bold('👤 Guest:')} {name_of(user)}\n{bold('💺 Seat:')} The best one\n"
                        f"{bold('🕘 Show time:')} Any time you like\n{bold('🍿 Popcorn:')} Bring your own 😄\n\n"
                        f"<blockquote>{bold('✍️ Write a movie name to start')}\nFor example: Sintel 2010</blockquote>"), [
-        [b('📺 Open Movies Website 🍿', app=APP_URL, style=RED)] if may_use_app(user.id) else [],
+        [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
         [b('🔔 My alerts', 'al'), b('📁 My saved movies', 'mine#0#')] if listed else [],
         [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)],
         [b('❔ Help', 'help', style=RED), b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
 
 
+async def button_below(user):
+    """The website's button under the typing box. It writes its words, and the answer opens the app: Telegram does not tell
+    the app who someone is when it is opened from there directly."""
+    if may_use_app(user.id):
+        await send_keys(user.id, f"{bold('👋 Hello')} {name_of(user)}!\nTap the button under the typing box to open the website. 👇", OPEN)
+
+
 def website(user, private):
     """The answer to /website. Telegram does not allow buttons that open an app in groups, so there it goes through the bot's chat."""
     if not may_use_app(user.id):
         return bold('📺 Movies Website') + '\n\nIt is not open for everyone yet. Write a film name here to get a film.', []
-    words = '📺 Open Movies Website 🍿'
-    return bold('📺 Movies Website') + '\n\nTap the button to open it.', [[b(words, app=APP_URL, style=RED) if private else b(words, url=bot_link('website'), style=RED)]]
+    return bold('📺 Movies Website') + '\n\nTap the button to open it.', [[b(OPEN, app=APP_URL, style=RED) if private else b(OPEN, url=bot_link('website'), style=RED)]]
 
 
 def in_group(user):

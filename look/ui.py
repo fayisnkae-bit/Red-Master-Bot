@@ -276,6 +276,15 @@ async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
     return SimpleNamespace(id=sent.id, chat_id=chat_id)
 
 
+async def send_keys(chat_id, text, words, style=RED, hint='Write a movie name'):
+    """Send a message that puts one button under the box where people type. Tapping it writes `words` in the chat."""
+    try:
+        await _call('sendMessage', {'chat_id': str(chat_id), 'parse_mode': 'HTML', 'text': strong(text), 'reply_markup': {
+            'keyboard': [[{'text': words, 'style': style}]], 'resize_keyboard': True, 'is_persistent': True, 'input_field_placeholder': hint}})
+    except Refused as e:
+        logger.warning(f'The button under the typing box was not sent: {e}')
+
+
 async def edit(client, message, text, rows=None, photo=None):
     """Change a message the bot sent. `photo` replaces its picture; without it, the picture stays."""
     chat_id = message.chat.id
