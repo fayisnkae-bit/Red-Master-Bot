@@ -321,6 +321,102 @@ def test_dubbed_files():
     run(work)
 
 
+def test_puzzle_words():
+    from webapp.play import scramble, week_of
+    from datetime import date
+    assert sorted(scramble('The Kid')) == sorted('THE KID') and scramble('The Kid') != 'THE KID'
+    assert scramble('മായ') in ('മായ', 'യമാ') and scramble('A') == 'A'
+    assert week_of(date(2026, 12, 26)) == '2026-12-20' and week_of(date(2026, 12, 27)) == '2026-12-27'
+
+
+@needs_db
+def test_puzzle(monkeypatch):
+    async def work():
+        from datetime import datetime
+        from webapp.play import Play, ZONE
+        clock = [ZONE.localize(datetime(2026, 12, 23, 19, 59))]
+        monkeypatch.setattr(Play, 'now', lambda self: clock[0])
+        async with World(auto=True) as w:
+            await w.add('a', 'Film A 2026 720p mkv')
+            await w.films.sync()
+            assert (await w.ask('puzzle'))['ready'] is False
+            for n in 'BCDEF':
+                await w.add(n, f'Film {n} 2026 720p mkv')
+            await w.films.sync()
+            p = await w.ask('puzzle')
+            assert len({o['id'] for o in p['options']}) == 4 and p['kind'] == 'letters' and p['answer'] == ''
+            assert not {'film', 'title', 'right'} & set(p)                       # the answer stays secret
+            right = (await w.db.app_settings.find_one({'_id': 'puzzle'}))['film']
+            wrong = next(o['id'] for o in p['options'] if o['id'] != right)
+            await w.ask('puzzle/answer', {'day': p['day'], 'choice': 'x'}, status=400)
+            await w.ask('puzzle/answer', {'day': '2026-01-01', 'choice': right}, status=400)
+            a = await w.ask('puzzle/answer', {'day': p['day'], 'choice': wrong})
+            assert a['right'] is False and a['film'] == right and a['board'] == []
+            assert (await w.ask('puzzle/answer', {'day': p['day'], 'choice': right}))['right'] is False    # one try a day
+            b = await w.ask('puzzle/answer', {'day': p['day'], 'choice': right}, user=6)
+            assert b['right'] and [(x['points'], x['me'], x['badge']) for x in b['board']] == [(10, True, False)]
+            await w.films.set_state(right, 'hidden')                              # people played it, so it stays today
+            assert (await w.ask('puzzle', user=6))['open'] is False
+            clock[0] = ZONE.localize(datetime(2026, 12, 23, 20, 0))              # 8 PM: a new one
+            q = await w.ask('puzzle', user=6)
+            assert q['day'] != p['day'] and q['answer'] == '' and p['next'] == clock[0].timestamp()
+            second = (await w.db.app_settings.find_one({'_id': 'puzzle'}))['film']
+            assert second != right
+            for who in (5, 6):
+                q = await w.ask('puzzle/answer', {'day': q['day'], 'choice': second}, user=who)
+            assert [x['points'] for x in q['board']] == [20, 10]
+            clock[0] = ZONE.localize(datetime(2026, 12, 28, 9, 0))               # next week: empty list, and badges
+            q = await w.ask('puzzle')
+            assert q['board'] == []
+            now = await w.db.app_settings.find_one({'_id': 'puzzle'})
+            q = await w.ask('puzzle/answer', {'day': q['day'], 'choice': now['film']})
+            assert [(x['points'], x['badge']) for x in q['board']] == [(10, True)]
+    run(work)
+
+
+@needs_db
+def test_vote_and_pick(monkeypatch):
+    async def work():
+        from datetime import datetime
+        from webapp.play import Play, ZONE
+        clock = [ZONE.localize(datetime(2026, 12, 23, 9, 0))]
+        monkeypatch.setattr(Play, 'now', lambda self: clock[0])
+        async with World(auto=True) as w:
+            assert (await w.ask('pick'))['film'] is None and (await w.ask('vote'))['ready'] is False
+            for n in 'ABCDEF':
+                await w.add(n, f'Film {n} 2026 720p mkv')
+            await w.films.sync()
+            v = await w.ask('vote')
+            ids = [f['id'] for f in v['films']]
+            assert len(set(ids)) == 4 and v['total'] == 0 and v['mine'] == ''
+            await w.ask('vote', {'choice': ids[0]})
+            await w.ask('vote', {'choice': ids[1]})                                # changing your mind is one vote
+            v = await w.ask('vote', {'choice': ids[1]}, user=6)
+            assert [f['id'] for f in v['films']] == ids and v['total'] == 2 and v['films'][1]['votes'] == 2 and v['mine'] == ids[1]
+            other = next(i for i in w.films.films if i not in ids)
+            await w.ask('vote', {'choice': other}, status=400)
+            await w.films.set_state(ids[1], 'hidden')
+            v = await w.ask('vote')
+            assert len(v['films']) == 4 and v['total'] == 0 and v['mine'] == ''
+            clock[0] = ZONE.localize(datetime(2026, 12, 27, 0, 1))
+            assert (await w.ask('vote'))['total'] == 0 and await w.db.app_votes.count_documents({}) == 0
+            seen = []
+            for _ in range(5):                                                    # no film twice until all were shown
+                seen.append((await w.ask('pick', {'seen': seen}))['film']['id'])
+            assert len(set(seen)) == 5 and (await w.ask('pick', {'seen': seen}))['film']['id'] != seen[-1]
+            calm = w.films.films[seen[0]]
+            calm['info'] = {'title': 'Calm', 'genres': [35]}
+            p = await w.ask('pick', {'mood': 'calm', 'seen': 'bad'})
+            assert p['moods'] == ['calm'] and p['film']['id'] == seen[0]
+            for path in ('pick', 'puzzle', 'vote'):
+                r = await w.http.get(f'/app/{path}.jpg')
+                assert r.status == 200 and r.content_type == 'image/jpeg'
+        async with World(everyone=False) as w:
+            for path in ('pick', 'puzzle', 'puzzle/answer', 'vote'):
+                await w.ask(path, status=403)
+    run(work)
+
+
 @needs_db
 def test_many_files_need_no_approval():
     async def work():

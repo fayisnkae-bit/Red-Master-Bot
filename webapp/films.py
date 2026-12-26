@@ -1,6 +1,6 @@
 """The app's film list. It follows the bot's indexed files and adds film details.
 
-Only `app_films`, `app_users`, `app_settings` and `app_images` are written here. The bot's own collections are only read.
+Only `app_films`, `app_users`, `app_settings`, `app_images`, `app_plays` and `app_votes` are written here. The bot's own collections are only read.
 """
 import asyncio
 import base64
@@ -75,7 +75,7 @@ def picture(data):
 class Films:
     def __init__(self, db, sources, tmdb=None):
         self.films_col, self.users, self.settings_col = db.app_films, db.app_users, db.app_settings
-        self.images = db.app_images
+        self.db, self.images = db, db.app_images
         self.sources = sources  # the bot's file collections
         self.tmdb = tmdb
         self.films = {}

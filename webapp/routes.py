@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 from aiohttp import web
 from .films import Problem, short
+from .play import Play
 
 logger = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / 'static'
@@ -56,6 +57,7 @@ class Limit:
 def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, send):
     """`send(user, file_id)` returns True when the file is sent, or False when the person must join or start the bot first."""
     asks, gets = Limit(120, 60), Limit(20, 600)
+    play = Play(films, films.db)
 
     def is_admin(user):
         name = (user.get('username') or '').lower()
@@ -131,6 +133,23 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
         # The bot's own file link shows the join message, then sends the file.
         return {'sent': False, 'chat': f"{chat}?start=file_{file['id']}"}
 
+    @ask('pick')
+    async def pick(user, data, boss):
+        seen = data.get('seen')
+        return play.pick(str(data.get('mood') or ''), [i for i in seen if isinstance(i, str)][-200:] if isinstance(seen, list) else [])
+
+    @ask('puzzle')
+    async def puzzle(user, data, boss):
+        return await play.puzzle(user)
+
+    @ask('puzzle/answer')
+    async def puzzle_answer(user, data, boss):
+        return await play.answer(user, data.get('day'), data.get('choice'))
+
+    @ask('vote')
+    async def vote(user, data, boss):
+        return await play.vote(user, str(data.get('choice') or ''))
+
     @ask('admin/list', admin=True)
     async def admin_list(user, data, boss):
         return films.admin_list(str(data.get('state') or ''), str(data.get('q') or '')[:80])
@@ -184,6 +203,8 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
                 headers['Content-Security-Policy'] = POLICY
             if request.headers.get('If-None-Match', '').replace('W/', '') == mark:
                 return web.Response(status=304, headers=headers)
+            if kind == 'image/jpeg':
+                return web.Response(body=body, content_type=kind, headers={**headers, 'Cache-Control': 'public, max-age=86400'})
             response = web.Response(body=body, content_type=kind, charset='utf-8', headers=headers)
             response.enable_compression()
             return response
@@ -192,3 +213,5 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
     web_app.router.add_get('/app', static('index.html', 'text/html'))
     web_app.router.add_get('/app/app.js', static('app.js', 'text/javascript'))
     web_app.router.add_get('/app/app.css', static('app.css', 'text/css'))
+    for name in ('pick', 'puzzle', 'vote'):
+        web_app.router.add_get(f'/app/{name}.jpg', static(f'{name}.jpg', 'image/jpeg'))

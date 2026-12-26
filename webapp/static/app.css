@@ -128,3 +128,42 @@ section > h2 { padding: 0 20px 14px; }
 [aria-checked=true] .switch::after { left: 24px; background: #07131f; }
 .names { font-size: 14px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 .bad { color: var(--ice); font-weight: 600; font-size: 15px; }
+
+/* Pick for me, daily puzzle, group vote */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 30px 20px 0; }
+.card { position: relative; height: 128px; border-radius: 16px; overflow: hidden; background: #11151d; text-align: left; }
+.card.wide { grid-column: 1 / -1; }
+.card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#06080c1a, #06080ce6); }
+.card.wide::after { background: linear-gradient(90deg, #06080ce6, #06080c33); }
+.card span { position: absolute; z-index: 1; left: 14px; right: 14px; bottom: 14px; font-size: 17px; line-height: 1.25; font-weight: 700; }
+.card.wide span { left: 18px; bottom: 16px; font-size: 21px; }
+.wait.small { height: 160px; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.choices .chip { min-height: 56px; border-radius: 14px; padding: 6px 10px; font-size: 16px; overflow-wrap: anywhere; }
+.choices .good { background: #86e3b8; color: #06231a; opacity: 1; }
+.choices .bad { background: #ffffff40; color: #fff; opacity: 1; }
+.picked, .ballot { position: relative; flex: none; border-radius: 16px; overflow: hidden; background: #06080c; }
+.picked { height: 270px; }
+.ballot { height: 96px; text-align: left; }
+.ballot.on { box-shadow: inset 0 0 0 2px var(--ice); }
+.picked .art, .ballot .art { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; z-index: 0; }
+.picked .art b, .ballot .art b { display: none; }
+.picked .herotext { bottom: 14px; text-align: center; }
+.ballot .over { position: absolute; inset: 0; background: linear-gradient(90deg, #06080ce6, #06080c80); padding: 0 16px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.ballot.on .over { box-shadow: inset 0 0 0 2px var(--ice); border-radius: 16px; }
+.ballot .over > span { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.ballot strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ballot i { height: 6px; border-radius: 6px; background: #ffffff33; overflow: hidden; }
+.ballot u { display: block; height: 100%; border-radius: 6px; background: #fff; }
+.ballot.on u { background: var(--ice); }
+.clue { position: relative; height: 400px; overflow: hidden; background: #11151d; }
+.clue img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.clue img.poster { width: 100%; transform: scale(1.8); transform-origin: 50% 15%; object-position: 50% 15%; filter: blur(3px); }
+.mixed { height: 100%; display: grid; place-content: center; padding: 60px 24px 20px; text-align: center; font: 700 40px/1.3 Oswald, sans-serif; letter-spacing: .08em; overflow-wrap: anywhere; }
+.puzzle .inner { position: relative; max-width: 640px; margin: 0 auto; padding: 0 20px calc(40px + var(--bottom)); display: flex; flex-direction: column; gap: 14px; }
+.puzzle h1 { padding: 0; }
+.winners { padding-top: 22px; }
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 20px 0 10px; }
+.stand { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; overflow-wrap: anywhere; }
+.stand div { width: 100%; border-radius: 12px 12px 0 0; background: linear-gradient(#ffffff2b, #ffffff0a); display: grid; place-items: center; font-size: 14px; font-weight: 600; }
