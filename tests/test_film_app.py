@@ -519,12 +519,15 @@ def test_report_channel():
             send = reporter(Bot(), w.db.app_settings, [1, 2], 'boss', -9)
             assert await send(person, 'Film request', '<a href="x">hi</a>') and [c for c, _ in sent] == ['boss']
             assert 'Report 1: Film request' in sent[0][1] and '&lt;a href' in sent[0][1] and '&lt;b&gt;A' in sent[0][1]
-            await w.db.app_settings.update_one({'_id': 'reports'}, {'$set': {'chat': -5}})
-            for stop, goes_to in ((None, [-5]), (-5, ['boss']), ('boss', [1, 2]), (1, [2]), (2, [-9])):
+            for channel, stop, goes_to in ((None, 'boss', [1, 2]), (None, 1, [2]), (None, 2, [-9]), (-5, None, [-5]), (-5, -5, [-9])):
+                await w.db.app_settings.update_one({'_id': 'reports'}, {'$set': {'chat': channel}})
                 blocked.add(stop)
                 sent.clear()
                 assert await send(person, 'x', 'y') is True and [c for c, _ in sent] == goes_to
             assert 'Report 6' in sent[0][1]
+            blocked.difference_update({'boss', 1, 2})
+            sent.clear()
+            assert await send(person, 'x', 'y') is True and [c for c, _ in sent] == [-9]      # never a person's chat
             blocked.add(-9)
             assert await send(person, 'x', 'y') is False
         assert await runs_channel(Bot(), -5, [1, 2]) is True and await runs_channel(Bot(), -6, [1, 2]) is False

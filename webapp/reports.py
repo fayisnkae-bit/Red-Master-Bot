@@ -50,10 +50,10 @@ def reporter(bot, settings, admins, app_admin, log_channel):
     async def report(user, kind, text):
         count = await settings.find_one_and_update({'_id': 'reports'}, {'$inc': {'count': 1}}, upsert=True, return_document=ReturnDocument.AFTER)
         body = message(count['count'], user, kind, text)
-        # The channel gets reports. Without one, or when the bot can't write there, a person does. The bot can't write to
-        # someone who never started it, so the log channel comes last.
-        places = [('the report channel', [count['chat']])] if count.get('chat') else []
-        for place, chats in (*places, ('APP_ADMIN', [app_admin]), ('the other admins', admins), ('the log channel', [log_channel])):
+        # With a report channel, nobody gets reports in their chat with the bot. Without one, a person does. The bot can't
+        # write to someone who never started it. The log channel comes last, so that no report is lost.
+        places = [('the report channel', [count['chat']])] if count.get('chat') else [('APP_ADMIN', [app_admin]), ('the other admins', admins)]
+        for place, chats in (*places, ('the log channel', [log_channel])):
             got = False
             for chat in chats:
                 try:
