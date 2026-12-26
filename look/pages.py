@@ -1,7 +1,7 @@
 """The bot's pages in a private chat: welcome, help, and the pages for group owners and admins."""
 from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL, CHNL_LNK, GRP_LNK
 from utils import temp
-from .ui import RED, b, name_of
+from .ui import RED, b, bold, name_of
 
 ADMIN = f'https://t.me/{APP_ADMIN}'
 
@@ -16,11 +16,12 @@ def bot_link(payload=''):
 
 def home(user):
     listed = temp.APP is not None
-    return 'welcome', (f'<b>Hello {name_of(user)} 👋</b>\nWhat do you want to watch tonight?\n'
-                       '<blockquote>✍️ Write a film name, like <b>Sintel 2010</b></blockquote>'), [
+    return 'welcome', bold(f'👋 Hello {name_of(user)}!\nWelcome to your own cinema.\n\n'
+                           '🎟 No tickets. No queue.\n🛋 The best seat is always yours.\n🍿 You bring the popcorn, I bring the movies.\n\n'
+                           '<blockquote>✍️ What do you want to watch tonight?\nWrite a movie name, like</blockquote>').replace('</blockquote>', ' Sintel 2010</blockquote>'), [
         [b('📺 Open Movies Website 🍿', app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
-        [b('🔔 My alerts', 'al')] if listed else [],
+        [b('🔔 My alerts', 'al'), b('📁 My saved movies', 'mine#0#')] if listed else [],
         [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)],
         [b('❔ Help', 'help', style=RED), b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
 
@@ -28,9 +29,9 @@ def home(user):
 def website(user, private):
     """The answer to /website. Telegram does not allow buttons that open an app in groups, so there it goes through the bot's chat."""
     if not may_use_app(user.id):
-        return '<b>📺 Movies Website</b>\nIt is not open for everyone yet. Write a film name here to get a film.', []
+        return bold('📺 Movies Website') + '\n\nIt is not open for everyone yet. Write a film name here to get a film.', []
     words = '📺 Open Movies Website 🍿'
-    return '<b>📺 Movies Website</b>\nTap the button to open it.', [[b(words, app=APP_URL, style=RED) if private else b(words, url=bot_link('website'), style=RED)]]
+    return bold('📺 Movies Website') + '\n\nTap the button to open it.', [[b(words, app=APP_URL, style=RED) if private else b(words, url=bot_link('website'), style=RED)]]
 
 
 def in_group(user):
@@ -108,10 +109,14 @@ def page(name, user):
     if name == 'start':
         return home(user)
     if name == 'help':
-        return 'help', ('<b>1.</b> Write the film name here or in the group.\n<b>2.</b> Choose the language and quality.\n<b>3.</b> The bot sends you the file.\n\n'
-                        '<b>Tip:</b> add the year to find it faster.'), [
+        return 'help', bold('✍️ WRITE\nWrite the movie name here or in the group.\n\n🎧 CHOOSE\nPick your language and quality.\n\n'
+                            '🍿 WATCH\nI send you the file. Enjoy the show!\n\n'
+                            '<blockquote>💡 Tip: add the year to find it faster.</blockquote>'), [
             [b('💬 Contact admin', url=ADMIN)], [b('⚑ Report a problem', 'rp')],
             [b('👥 Group owners', 'owners'), b('ℹ️ About', 'about')],
             [b('🛠 Admin tools', 'admin')] if user.id in ADMINS else [], [b('🏠 Home', 'start')]]
     found = PAGES.get(name) or (ADMIN_PAGES.get(name) if user.id in ADMINS else None)
-    return (found[0], found[1], found[2]()) if found else None
+    if not found:
+        return None
+    title, line, rest = found[1].partition('\n')
+    return found[0], bold(title) + line * 2 + rest.lstrip('\n'), found[2]()

@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 from datetime import datetime
 from types import SimpleNamespace as N
 import pytest
@@ -49,7 +50,9 @@ class Bot:
 
     def note(self, method, **fields):
         self.n += 1
-        self.calls.append(N(method=method, id=self.n, **fields))
+        self.calls.append(N(method=method, id=self.n, sent=fields.get('text'), **fields))
+        if isinstance(fields.get('text'), str):  # `sent` has the heavy letters, `text` is easy to compare
+            self.calls[-1].text = re.sub('[\U0001d5d4-\U0001d607\U0001d7ec-\U0001d7f5]', lambda x: unicodedata.normalize('NFKC', x[0]), fields['text'])
         return N(id=self.n, photo=None, media=None)
 
     async def api(self, request):
@@ -198,12 +201,12 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert 'Hello Boss 👋' in call.text and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
+        assert '👋 Hello Boss!' in call.text and '𝗛𝗲𝗹𝗹𝗼' in call.sent and 'Sintel 2010' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts', '📁 My saved movies'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
         assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
         assert button(call, 'Help')['style'] == button(call, 'Add to group')['style'] == 'danger'
         call = find(await bot.write(ANU, '/start'), 'sendPhoto')[0]
         assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
-        assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the film name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text
+        assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the movie name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text
         assert find(await bot.press(ANU, 'find'), 'plain')[0].more['reply_markup'].placeholder
         # The list behind /
         assert (await bot.write(ANU, '/search'))[0].more['reply_markup'].placeholder
@@ -620,6 +623,7 @@ def test_strong():
     from pyrogram.parser import Parser
     assert ui.strong('<b>Hi 👋</b>\nWrite a <a href="x">name</a> &lt;3') == '<b>Hi 👋\nWrite a </b><a href="x"><b>name</b></a> <b>&lt;3</b>'
     assert ui.strong('Use <code>/link</code> now') == '<b>Use</b> <code>/link</code> <b>now</b>' and ui.strong('') == ''
+    assert ui.bold('<b>Hi A1 &lt;3</b> @some_name /help') == '<b>𝗛𝗶 𝗔𝟭 &lt;𝟯</b> @some_name /help'
     parser = Parser(None)
     ui.write_strong(parser)
 

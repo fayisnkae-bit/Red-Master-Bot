@@ -4,16 +4,10 @@ import zlib
 from pathlib import Path
 from info import ADMINS, APP_ADMIN, APP_MODE
 from .pages import may_use_app
-from .ui import Refused, _call
+from .ui import Refused, _call, bold
 
 logger = logging.getLogger(__name__)
 PICTURE = Path(__file__).parent.parent / 'about' / 'bot.jpg'
-
-
-def bold(words):
-    """Telegram does not allow bold text in a description or in the menu, so these are bold letters of their own."""
-    return ''.join(chr(0x1D5D4 + ord(x) - 65) if 'A' <= x <= 'Z' else chr(0x1D5EE + ord(x) - 97) if 'a' <= x <= 'z' else
-                   chr(0x1D7EC + ord(x) - 48) if '0' <= x <= '9' else x for x in words)
 
 
 # (command, what the menu says)
@@ -24,17 +18,23 @@ STATUS = ('status', bold('📊 Total files and users'))
 MY_LIST = ('mylist', bold('📁 My saved movies'))
 
 # People see this before they press Start. At most 512 letters, and a bold letter counts as two.
-DESCRIPTION = bold('''🎬 MASTER 4.0 🎬
-🍿 Your cinema files are here 🍿
+DESCRIPTION = bold('''📺 Your cinema files are here 🍿
 
-🔍 SEARCH – write a film name
-🎧 CHOOSE – language and quality
-📥 WATCH – get your file
-🔔 ALERTS – when a film is added
+🔍 SEARCH
+Write a movie name
+
+🎧 CHOOSE
+Pick your language and quality
+
+🎬 WATCH
+Get your file in seconds
+
+🔔 ALERTS
+Know when a new movie is added
 
 👇 Tap START and enjoy the show!''')
 # On the bot's profile, and in links to the bot. At most 120 letters. The name of the admin stays plain, so that it is a link.
-ABOUT = bold('🎬 Your cinema files are here\n💬 Admin: ') + f'@{APP_ADMIN}'
+ABOUT = bold(f'🎬 Your cinema files are here\n💬 Admin: @{APP_ADMIN}')
 
 
 async def _try(method, fields, photo=None, part='photo'):

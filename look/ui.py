@@ -84,6 +84,15 @@ def _keyboard(rows):
     return json.dumps({'inline_keyboard': [[{**x, 'style': colour(x, n)} for n, x in enumerate(row)] for row in rows or [] if row]})
 
 
+def bold(text):
+    """Heavy letters of their own, for titles and for places where Telegram has no bold text, like the menu.
+    Tags, &codes;, @names and /commands stay as they are, so that they keep working."""
+    def heavy(part):
+        return ''.join(chr(0x1D5D4 + ord(x) - 65) if 'A' <= x <= 'Z' else chr(0x1D5EE + ord(x) - 97) if 'a' <= x <= 'z' else
+                       chr(0x1D7EC + ord(x) - 48) if '0' <= x <= '9' else x for x in part)
+    return ''.join(part if n % 2 else heavy(part) for n, part in enumerate(re.split(r'(<[^<>]+>|&#?\w+;|@\w+|/\w+)', text)))
+
+
 def strong(text):
     """The bot writes in bold. Words in <code> stay as they are: Telegram does not mix the two."""
     out, code = [], 0

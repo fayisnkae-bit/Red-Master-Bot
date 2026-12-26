@@ -359,7 +359,7 @@ async def film_list(kind, user, page=0, lang=''):
         about = ', '.join(LANGUAGES[x] for x in card['langs'] if x in LANGUAGES)
         lines.append(f"{'✅ ' if kind == 'add' and f['_id'] in saved else ''}<b>{n}.</b> {html.escape(full_name(card['title'][:80], card['year']))}" + (f' · {about}' if about else ''))
     hint = 'Tap a number to save the movie. Tap it again to remove it.' if kind == 'add' else 'Tap a number to get the movie.' if kind == 'mine' else 'Tap a number to see the film.'
-    text = f"<b>{title}</b>{f' · {LANGUAGES[lang]}' if lang else ''}\n\n" + ('\n'.join(lines) + f'\n\n{hint}' if lines else empty)
+    text = f"{ui.bold(title)}{f' · {LANGUAGES[lang]}' if lang else ''}\n\n" + ('\n'.join(lines) + f'\n\n{hint}' if lines else empty)
     move = [b('‹ Back', f'{kind}#{page - 1}#{lang}')] if page else []
     if kind == 'new' and len(langs) > 1:
         move.append(b('🌐 Language', f'nl#{lang}'))
@@ -390,10 +390,11 @@ async def alerts_page(user):
     choices = [b(('✓ ' if x in on else '') + LANGUAGES[x], f'al#{x}') for x in CHOICES if x != 'all']
     rows = [[b(('✓ ' if 'all' in on else '') + 'All new films', 'al#all')],
             *(choices[i:i + 2] for i in range(0, len(choices), 2))]
-    text = '<b>🔔 My alerts</b>\nI message you here when new films are added.\nTap a language to turn it on or off.'
+    text = ui.bold('🔔 MY ALERTS\n\nNever miss a new movie! 🍿\nI message you here when one is added.\n\n'
+                   '<blockquote>👇 Tap a language to turn it on or off.\n✓ means it is on.</blockquote>')
     waiting = await temp.WAITS.of(user.id) if temp.WAITS else []
     if waiting:
-        text += '\n\n<b>Films you wait for</b>\nTap one to stop waiting for it.'
+        text += ui.bold('\n⏳ Movies you wait for\nTap one to stop waiting for it.')
         rows += [[b(f"✕ {full_name(w['title'], w['year'])}", f"wx#{w['film']}")] for w in waiting]
     return 'alerts', text, rows + [[b('📁 My saved movies', 'mine#0#')], [b('🏠 Home', 'start')]]
 
