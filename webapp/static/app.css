@@ -173,3 +173,8 @@ section > h2 { padding: 0 20px 14px; }
 .rank .number { min-width: 58px; text-align: right; font: 700 118px/.92 Oswald, sans-serif; letter-spacing: -.04em; color: var(--bg); -webkit-text-stroke: 2px #8d99ab; }
 .rank .art { width: 118px; margin-left: -4px; border-radius: 10px; }
 .rank .art b { font-size: 18px; }
+/* Help */
+.help { display: grid; gap: 12px; margin: 34px 20px 0; padding: 20px; border-radius: 20px; background: #10161f; }
+.help h2 { padding: 0; }
+.help p { margin: -6px 0 6px; }
+textarea { font: inherit; color: inherit; width: 100%; border: 0; border-radius: 14px; background: var(--soft); padding: 14px; font-size: 16px; font-weight: 500; line-height: 1.45; resize: none; }

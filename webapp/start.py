@@ -1,10 +1,12 @@
 """Connects the app to the running bot."""
 import asyncio
+import html
 import logging
 from types import SimpleNamespace
+from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from database.ia_filterdb import Media, Media2, db, get_file_details
-from info import ADMINS, APP_MODE, BOT_TOKEN, CHNL_LNK, CUSTOM_FILE_CAPTION, GRP_LNK, IS_VERIFY, PROTECT_CONTENT, TMDB_API_KEY
+from info import ADMIN_LINK, ADMINS, APP_MODE, BOT_TOKEN, CHNL_LNK, CUSTOM_FILE_CAPTION, GRP_LNK, IS_VERIFY, LOG_CHANNEL, PROTECT_CONTENT, TMDB_API_KEY
 from utils import get_size, is_subscribed, temp
 from .films import Films
 from .routes import add_app
@@ -43,10 +45,28 @@ def sender(bot):
     return send
 
 
+def reporter(bot):
+    async def report(user, kind, text):
+        name = html.escape(str(user.get('first_name') or 'Member')[:64])
+        who = f"<a href=\"tg://user?id={user['id']}\">{name}</a>" + (f" (@{html.escape(str(user['username']))})" if user.get('username') else '')
+        message = f"<b>Report from the app</b>\n<b>{kind}</b>\n\n{html.escape(text)}\n\nFrom: {who}\nID: <code>{user['id']}</code>"
+        got = 0
+        for chat in [*ADMINS, LOG_CHANNEL]:
+            if chat == LOG_CHANNEL and got:
+                break  # The log channel is only for when no admin could be reached.
+            try:
+                await bot.send_message(chat, message, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+                got += 1
+            except Exception as e:
+                logger.warning(f'A report could not be sent to one admin chat: {type(e).__name__}')
+        return got > 0
+    return report
+
+
 async def start_app(bot, web_app):
     films = Films(db, [Media.collection, Media2.collection], TMDB(TMDB_API_KEY) if TMDB_API_KEY else None)
     await films.load()
     add_app(web_app, films, bot_token=BOT_TOKEN, bot_name=lambda: temp.U_NAME, admins=ADMINS, everyone=APP_MODE == 'everyone',
-            banned=lambda: temp.BANNED_USERS, send=sender(bot))
+            banned=lambda: temp.BANNED_USERS, send=sender(bot), report=reporter(bot), contact=ADMIN_LINK)
     bot.app_task = asyncio.create_task(films.run())
     logger.info(f'Film app is on for {APP_MODE}')

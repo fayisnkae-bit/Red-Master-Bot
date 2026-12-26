@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import time
+from pathlib import Path
 from urllib.parse import urlencode
 import pytest
 from aiohttp import web
@@ -142,9 +143,14 @@ class World:
         async def send(user, file_id):
             self.sent.append((user['id'], file_id))
             return self.can_send
+
+        async def report(user, kind, text):
+            self.reports.append((user['id'], kind, text))
+            return self.can_send
+        self.reports = []
         app = web.Application()
         add_app(app, self.films, bot_token=TOKEN, bot_name=lambda: 'Test_bot', admins=[1, 'boss'], everyone=self.everyone,
-                banned=lambda: self.banned, send=send)
+                banned=lambda: self.banned, send=send, report=report, contact='https://t.me/someone')
         self.http = TestClient(TestServer(app))
         await self.http.start_server()
         return self
@@ -439,6 +445,51 @@ def test_most_saved():
             await w.films.set_state(c, 'hidden')
             assert await top() == [a]
     run(work)
+
+
+@needs_db
+def test_report():
+    async def work():
+        async with World() as w:
+            assert (await w.ask('home'))['contact'] == 'https://t.me/someone'
+            for bad in ({}, {'kind': 'x', 'text': 'hello'}, {'kind': 'file', 'text': '  a '}, {'kind': 'file', 'text': 'a' * 501}):
+                await w.ask('report', bad, status=400)
+            assert w.reports == []
+            assert (await w.ask('report', {'kind': 'want', 'text': ' Film A '})) == {'sent': True}
+            assert w.reports == [(5, 'Film request', 'Film A')]
+            for _ in range(4):
+                await w.ask('report', {'kind': 'file', 'text': 'again'})
+            assert (await w.ask('report', {'kind': 'file', 'text': 'again'})) == {'slow': True} and len(w.reports) == 5
+            w.can_send = False
+            await w.ask('report', {'kind': 'file', 'text': 'again'}, user=6, status=400)
+    run(work)
+
+
+def test_report_message(monkeypatch):
+    import ast
+    import html
+    import logging
+    from types import SimpleNamespace
+    # Only this function: loading webapp.start needs the running bot.
+    source = (Path(__file__).parent.parent / 'webapp/start.py').read_text()
+    part = next(n for n in ast.parse(source).body if getattr(n, 'name', '') == 'reporter')
+    space = {'html': html, 'ADMINS': [1, 2], 'LOG_CHANNEL': -9, 'ParseMode': SimpleNamespace(HTML='html'), 'logger': logging.getLogger('x')}
+    exec(ast.unparse(part), space)
+    sent, blocked = [], set()
+
+    class Bot:
+        async def send_message(self, chat, text, **more):
+            if chat in blocked:
+                raise RuntimeError
+            sent.append((chat, text))
+    person = {'id': 5, 'first_name': '<b>A', 'username': 'abc'}
+    send = space['reporter'](Bot())
+    assert asyncio.run(send(person, 'Film request', '<a href="x">hi</a>')) is True
+    assert [c for c, _ in sent] == [1, 2] and '&lt;b&gt;A' in sent[0][1] and '&lt;a href' in sent[0][1] and 'tg://user?id=5' in sent[0][1]
+    blocked.update({1, 2})
+    assert asyncio.run(send(person, 'x', 'y')) is True and sent[-1][0] == -9
+    blocked.add(-9)
+    assert asyncio.run(send(person, 'x', 'y')) is False
 
 
 @needs_db

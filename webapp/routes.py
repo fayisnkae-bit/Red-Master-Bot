@@ -14,6 +14,7 @@ from .play import Play
 logger = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / 'static'
 DAY = 24 * 3600
+REPORTS = {'file': 'File does not work', 'wrong': 'Wrong film or language', 'want': 'Film request', 'other': 'Something else'}
 POLICY = ("default-src 'none'; script-src 'self' https://telegram.org; connect-src 'self'; "
           "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
           "img-src 'self' data: https://image.tmdb.org; frame-src https://www.youtube-nocookie.com https://www.youtube.com; "
@@ -54,9 +55,10 @@ class Limit:
         return True
 
 
-def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, send):
-    """`send(user, file_id)` returns True when the file is sent, or False when the person must join or start the bot first."""
-    asks, gets = Limit(120, 60), Limit(20, 600)
+def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, send, report, contact):
+    """`send(user, file_id)` returns True when the file is sent, or False when the person must join or start the bot first.
+    `report(user, kind, text)` returns True when an admin got the message."""
+    asks, gets, reports = Limit(120, 60), Limit(20, 600), Limit(5, 3600)
     play = Play(films, films.db)
 
     def is_admin(user):
@@ -93,7 +95,7 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
 
     @ask('home')
     async def home(user, data, boss):
-        return {**films.home(), 'top': await films.most_saved(), 'admin': boss, 'saved': await films.saved(user['id']), **({'todo': films.to_do()} if boss else {})}
+        return {**films.home(), 'top': await films.most_saved(), 'contact': contact, 'admin': boss, 'saved': await films.saved(user['id']), **({'todo': films.to_do()} if boss else {})}
 
     @ask('search')
     async def search(user, data, boss):
@@ -132,6 +134,17 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
             return {'sent': True, 'chat': chat}
         # The bot's own file link shows the join message, then sends the file.
         return {'sent': False, 'chat': f"{chat}?start=file_{file['id']}"}
+
+    @ask('report')
+    async def send_report(user, data, boss):
+        text = str(data.get('text') or '').strip()
+        if data.get('kind') not in REPORTS or not 3 <= len(text) <= 500:
+            raise Problem('Write a few words about the problem.')
+        if not reports.ok(user['id']):
+            return {'slow': True}
+        if not await report(user, REPORTS[data['kind']], text):
+            raise Problem('The report could not be sent. Tap Contact admin instead.')
+        return {'sent': True}
 
     @ask('pick')
     async def pick(user, data, boss):

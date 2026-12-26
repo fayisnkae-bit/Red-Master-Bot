@@ -80,6 +80,7 @@ if APP_MODE not in ('off', 'admins', 'everyone'):
     raise SystemExit("APP_MODE must be off, admins or everyone.")
 APP_URL = environ.get('APP_URL', '').strip() or (environ.get('RENDER_EXTERNAL_URL', '').rstrip('/') + '/app' if environ.get('RENDER_EXTERNAL_URL') else '')
 TMDB_API_KEY = environ.get('TMDB_API_KEY', '').strip()
+ADMIN_LINK = environ.get('ADMIN_LINK', 'https://t.me/KL10Admin')  # "Contact admin" in the app opens this chat
 
 GRP_LNK = environ.get('GRP_LNK', 'https://t.me/+eh8kfm_AKC5mMTAx')
 CHNL_LNK = environ.get('CHNL_LNK', 'https://t.me/New_MoviesFile')
