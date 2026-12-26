@@ -493,6 +493,54 @@ def test_report():
 
 
 @needs_db
+def test_new_film_alerts():
+    from webapp.alerts import Alerts, message
+
+    async def work():
+        got, blocked = [], set()
+
+        async def send(user, text, picture):
+            got.append((user, text, picture))
+            return user not in blocked
+        async with World(auto=True) as w:
+            alerts = Alerts(w.films, send, lambda user: user != 9)
+            for user, langs in ((5, ['ta']), (6, ['all']), (7, ['ml', 'zz', 3]), (8, []), (9, ['all'])):
+                assert (await w.ask('alerts', {'langs': langs, 'lang': 'hi' if user == 6 else 'x'}, user=user))['alerts'] == [x for x in langs if x in ('ta', 'ml', 'all')]
+            assert (await w.ask('home', user=5))['alerts'] == ['ta'] and (await w.ask('home', user=8))['alerts'] == []
+            assert (await w.ask('alerts', {'langs': 'ta'}, user=8))['alerts'] == []
+            await w.add('old', 'Old One 2019 Tamil 720p mkv')
+            await w.films.sync()
+            old = next(iter(w.films.films.values()))
+            del old['told']                                             # a film from before alerts
+            await w.db.app_films.update_one({'_id': old['_id']}, {'$unset': {'told': ''}})
+            assert await alerts.check(time.time() + 999) == 0 and got == []
+            await w.add('a', 'Film A 2026 Tamil 720p mkv')
+            await w.add('b', 'Film <B> 2026 Hindi 720p mkv')
+            await w.add('c', 'VID 2034 mp4')
+            await w.films.sync()
+            assert await alerts.check() == 0                            # still uploading
+            assert await alerts.check(time.time() + 301) == 2
+            assert [u for u, _, _ in got] == [5, 6]
+            assert 'Film A' in got[0][1] and 'Tamil' in got[0][1] and 'Hindi' not in got[0][1] and 'New in the app' in got[0][1]
+            assert 'Film A' in got[1][1] and 'Hindi' in got[1][1] and 'VID' not in got[1][1] and 'ऐप में नया' in got[1][1]
+            assert await alerts.check(time.time() + 999) == 0 and len(got) == 2      # once only
+            await w.add('a2', 'Film A 2026 Tamil 1080p mkv')                         # another quality is not a new film
+            await w.films.sync()
+            assert await alerts.check(time.time() + 999) == 0
+            blocked.add(6)
+            await w.add('d', 'Film D 2026 Malayalam 720p mkv')
+            await w.films.sync()
+            assert await alerts.check(time.time() + 301) == 1 and (await w.ask('home', user=6))['alerts'] == []
+            again = Films(w.db, [w.db.andi, w.db.andi2])                              # after a restart
+            await again.load()
+            assert await Alerts(again, send).check(time.time() + 999) == 0
+        cards = [{'title': f'<F{i}>', 'year': 2026, 'langs': ['ta']} for i in range(100)]
+        text = message(cards, 'en')
+        assert '&lt;F0&gt;' in text and text.endswith('+ 85') and len(text) < 4000
+    run(work)
+
+
+@needs_db
 def test_report_channel():
     asyncio.set_event_loop(asyncio.new_event_loop())     # Pyrogram needs one while it loads
     pytest.importorskip('pyrogram')

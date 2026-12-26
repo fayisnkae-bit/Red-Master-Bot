@@ -8,6 +8,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 from urllib.parse import parse_qsl
 from aiohttp import web
+from . import alerts
 from .films import Problem, short
 from .play import Play
 
@@ -95,7 +96,8 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
 
     @ask('home')
     async def home(user, data, boss):
-        return {**films.home(), 'top': await films.most_saved(), 'contact': contact, 'admin': boss, 'saved': await films.saved(user['id']), **({'todo': films.to_do()} if boss else {})}
+        return {**films.home(), 'top': await films.most_saved(), 'contact': contact, 'admin': boss, 'saved': await films.saved(user['id']),
+                'alerts': await alerts.chosen(films.users, user['id']), **({'todo': films.to_do()} if boss else {})}
 
     @ask('search')
     async def search(user, data, boss):
@@ -134,6 +136,10 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
             return {'sent': True, 'chat': chat}
         # The bot's own file link shows the join message, then sends the file.
         return {'sent': False, 'chat': f"{chat}?start=file_{file['id']}"}
+
+    @ask('alerts')
+    async def new_films(user, data, boss):
+        return {'alerts': await alerts.choose(films.users, user['id'], data.get('langs'), data.get('lang'))}
 
     @ask('report')
     async def send_report(user, data, boss):

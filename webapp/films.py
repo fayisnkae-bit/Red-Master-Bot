@@ -183,7 +183,7 @@ class Films:
     def blank(**fields):
         return {'_id': secrets.token_hex(6), 'title': '', 'year': None, 'keys': [], 'files': [], 'state': WAITING,
                 'getfile': True, 'tonight': False, 'manual': False, 'looked': False, 'info': {}, 'lang': '',
-                'trailer': '', 'cinema': '', 'ott': '', 'poster': '', 'added': time.time(), **fields}
+                'trailer': '', 'cinema': '', 'ott': '', 'poster': '', 'told': False, 'added': time.time(), **fields}
 
     async def _put(self, film, **fields):
         await self.films_col.update_one({'_id': film['_id']}, {'$set': fields})
