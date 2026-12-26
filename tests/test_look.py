@@ -363,7 +363,7 @@ async def everything():
         call, = find(bot.calls, 'file')
         assert find(bot.calls, 'delete')[0].gone == find(newer, 'sendPhoto')[0].id
         assert call.file == 'a2' and call.secure and call.text.startswith('<b>✅ Thank you for joining, Anu &lt;3!</b>\nHere is your film.\n\n<b>Sintel</b> (2010)\n1080p · Tamil · 1.3 GB')
-        assert words(call) == [['🎞 Other files', '➕ My list'], ['📺 Movie group', '🍿 New OTT films']]
+        assert words(call) == [['🎞 Other files', '➕ Save movie'], ['📺 Movie group', '🍿 New OTT films']]
         bot.members[CHANNEL].add(BEN)  # Already a member, but never asked to join through the bot
         assert find(await bot.write(BEN, '/start file_a1'), 'file') and await JoinReqs().get_user(BEN)
 
@@ -374,12 +374,23 @@ async def everything():
         assert '5 files found' in call.text
         assert 'Dark' in find(await bot.press(ANU, 'of#c1', photo=False, text=None), 'sendMessage')[0].text
         calls = await bot.press(ANU, 'my#a4', photo=False, text=None)
-        assert 'Saved' in calls[0].text and button(find(calls, 'editMessageReplyMarkup')[0], '✓ In my list')['style'] == 'success'
-        assert button(find(await bot.press(ANU, 'file#a1', photo=None), 'file')[0], '✓ In my list')
+        assert 'Saved' in calls[0].text and button(find(calls, 'editMessageReplyMarkup')[0], '✓ Saved')['style'] == 'success'
+        assert button(find(await bot.press(ANU, 'file#a1', photo=None), 'file')[0], '✓ Saved')
         call = find(await bot.write(ANU, '/mylist'), 'sendPhoto')[0]
         assert '1. Sintel' in call.text
         call = find(await bot.press(ANU, button(call, '1')['callback_data']), 'editMessageMedia')[0]
-        assert 'It is empty' in find(await bot.press(ANU, button(call, 'Remove')['callback_data']), 'editMessageMedia')[0].text
+        call = find(await bot.press(ANU, button(call, 'Remove')['callback_data']), 'editMessageMedia')[0]
+        assert 'no saved movies yet' in call.text and button(call, '➕ Save movies')['style'] == 'success'
+        # Saving straight from the empty list, and removing again
+        call = find(await bot.press(ANU, button(call, '➕ Save movies')['callback_data']), 'editMessageMedia')[0]
+        number = next(x for x in words(call)[0] if f'{x}. Sintel' in call.text)
+        calls = await bot.press(ANU, button(call, number)['callback_data'])
+        call = find(calls, 'editMessageMedia')[0]
+        assert any(c.text == 'Saved' for c in calls) and f'✅ {number}. Sintel' in call.text and button(call, f'✓ {number}')['style'] == 'success'
+        assert '1. Sintel' in find(await bot.press(ANU, button(call, '📁 My saved movies')['callback_data']), 'editMessageMedia')[0].text
+        calls = await bot.press(ANU, button(call, f'✓ {number}')['callback_data'])
+        assert any(c.text == 'Removed' for c in calls) and '✅' not in find(calls, 'editMessageMedia')[0].text and not await films.saved(ANU)
+        assert 'not here any more' in (await bot.press(ANU, 'sv#gone#0'))[0].text
         assert "can’t be saved" in (await bot.press(ANU, 'my#c1'))[0].text
 
         # Send all
@@ -572,9 +583,9 @@ def test_menu():
             broken.add('setMyProfilePhoto')
             await menu.set_up(shelf)
             lists = {json.dumps(x['scope']): [c['command'] for c in x['commands']] for m, x in calls if m == 'setMyCommands'}
-            assert lists[json.dumps({'type': 'all_private_chats'})] == ['start', 'search', 'status', 'mylist']
+            assert lists[json.dumps({'type': 'all_private_chats'})] == ['start', 'mylist', 'search', 'status']
             assert lists[json.dumps({'type': 'all_group_chats'})] == ['start', 'search']
-            assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['website', 'start', 'search', 'status', 'mylist']
+            assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['website', 'start', 'mylist', 'search', 'status']
             buttons = {x.get('chat_id'): x['menu_button']['type'] for m, x in calls if m == 'setChatMenuButton'}
             assert buttons[None] == buttons[str(BOSS)] == 'commands'
             photo = next(x for m, x in calls if m == 'setMyProfilePhoto')

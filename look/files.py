@@ -89,7 +89,7 @@ def under_file(file_id, films=None, saved=False):
     """The buttons under a sent file."""
     first = [b('🎞 Other files', f'of#{file_id}')]
     if films and film_of(films, file_id):
-        first.append(b('✓ In my list', f'my#{file_id}') if saved else b('➕ My list', f'my#{file_id}'))
+        first.append(b('✓ Saved', f'my#{file_id}') if saved else b('➕ Save movie', f'my#{file_id}'))
     return [first, links()]
 
 

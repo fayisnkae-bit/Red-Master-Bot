@@ -210,7 +210,7 @@ async def film_view(client, message, user, film, back=''):
     results = await make_results(message.chat, f'{message.chat.id}-{message.id}f', user.id, film_files(film), film=film, back=back)
     text, rows = results.text(mention(user)), await result_rows(message.chat, results)
     if back.startswith('mine#'):
-        rows.insert(-1, [b('✕ Remove from my list', f"rm#{film['_id']}")])
+        rows.insert(-1, [b('✕ Remove from saved movies', f"rm#{film['_id']}")])
     if back:
         await ui.edit(client, message, text, rows, film_photo(film))
     else:
@@ -335,11 +335,11 @@ async def send_file(client, user_id, file, secure=False, joined=None):
 # Lists of films in the private chat
 
 async def film_list(kind, user, page=0, lang=''):
-    """(picture, text, buttons) for the new films or for the films this person saved."""
+    """(picture, text, buttons) for the new films, for the films this person saved, or to choose films to save (`add`)."""
     films = temp.APP
     everything = [f for f in films.shown() if f['files'] and f['getfile']]
+    saved = await films.saved(user.id) if kind in ('mine', 'add') else []
     if kind == 'mine':
-        saved = await films.saved(user.id)
         everything = [f for f in everything if f['_id'] in saved]
     langs = [x for x in LANGUAGES if any(x in films.langs(f) for f in everything)]
     chosen = [f for f in everything if not lang or lang in films.langs(f)]
@@ -347,7 +347,9 @@ async def film_list(kind, user, page=0, lang=''):
     page = min(max(page, 0), pages - 1)
     shown = chosen[page * PER_LIST:(page + 1) * PER_LIST]
     if kind == 'mine':
-        title, empty = '📋 My list', 'It is empty. Tap “➕ My list” under a film file to save the film here.'
+        title, empty = '📁 My saved movies', 'You have no saved movies yet.\nTap “➕ Save movies” and choose the movies you like.'
+    elif kind == 'add':
+        title, empty = '➕ Save movies', 'There are no movies here yet.'
     else:
         title = '🆕 New this week' if shown and time.time() - shown[0]['added'] < 7 * 24 * 3600 else '🆕 New films'
         empty = 'There are no films here yet.'
@@ -355,15 +357,20 @@ async def film_list(kind, user, page=0, lang=''):
     for n, f in enumerate(shown, 1):
         card = films.card(f)
         about = ', '.join(LANGUAGES[x] for x in card['langs'] if x in LANGUAGES)
-        lines.append(f"<b>{n}.</b> {html.escape(full_name(card['title'][:80], card['year']))}" + (f' · {about}' if about else ''))
-    text = f"<b>{title}</b>{f' · {LANGUAGES[lang]}' if lang else ''}\n\n" + ('\n'.join(lines) + '\n\nTap a number to see the film.' if lines else empty)
+        lines.append(f"{'✅ ' if kind == 'add' and f['_id'] in saved else ''}<b>{n}.</b> {html.escape(full_name(card['title'][:80], card['year']))}" + (f' · {about}' if about else ''))
+    hint = 'Tap a number to save the movie. Tap it again to remove it.' if kind == 'add' else 'Tap a number to see the film.'
+    text = f"<b>{title}</b>{f' · {LANGUAGES[lang]}' if lang else ''}\n\n" + ('\n'.join(lines) + f'\n\n{hint}' if lines else empty)
     move = [b('‹ Back', f'{kind}#{page - 1}#{lang}')] if page else []
     if kind == 'new' and len(langs) > 1:
         move.append(b('🌐 Language', f'nl#{lang}'))
     if page < pages - 1:
         move.append(b('Next page ›', f'{kind}#{page + 1}#{lang}'))
-    rows = [[b(str(n), f"film#{f['_id']}#{kind}#{page}#{lang}") for n, f in enumerate(shown, 1)], move, [b('🏠 Home', 'start')]]
-    return 'list' if kind == 'mine' else 'new', text, rows
+    if kind == 'add':
+        numbers = [b(f"✓ {n}" if f['_id'] in saved else str(n), f"sv#{f['_id']}#{page}") for n, f in enumerate(shown, 1)]
+    else:
+        numbers = [b(str(n), f"film#{f['_id']}#{kind}#{page}#{lang}") for n, f in enumerate(shown, 1)]
+    more = {'mine': [b('➕ Save movies', 'add#0#')], 'add': [b('📁 My saved movies', 'mine#0#')]}.get(kind, [])
+    return 'new' if kind == 'new' else 'list', text, [numbers, move, more, [b('🏠 Home', 'start')]]
 
 
 def new_languages(now):
@@ -385,7 +392,7 @@ async def alerts_page(user):
     if waiting:
         text += '\n\n<b>Films you wait for</b>\nTap one to stop waiting for it.'
         rows += [[b(f"✕ {full_name(w['title'], w['year'])}", f"wx#{w['film']}")] for w in waiting]
-    return 'alerts', text, rows + [[b('📋 My list', 'mine#0#')], [b('🏠 Home', 'start')]]
+    return 'alerts', text, rows + [[b('📁 My saved movies', 'mine#0#')], [b('🏠 Home', 'start')]]
 
 
 async def change_alert(user, choice):

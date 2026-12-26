@@ -14,9 +14,9 @@ FIND_TEXT = '🔍 Write the film name'
 reported = {}
 
 
-async def show(client, query, view):
+async def show(client, query, view, said=None):
     photo, text, rows = view
-    ui.soon(query.answer())
+    ui.soon(query.answer(said))
     await ui.edit(client, query.message, text, rows, photo)
 
 
@@ -106,7 +106,7 @@ async def take_report(client, message):
 
 # Films in the private chat
 
-@Client.on_callback_query(filters.regex(r'^(new|mine)#'))
+@Client.on_callback_query(filters.regex(r'^(new|mine|add)#'))
 async def open_list(client, query):
     kind, page, lang = query.data.split('#')
     if await listed(query):
@@ -144,6 +144,19 @@ async def remove_saved(client, query):
     if await listed(query):
         await temp.APP.save(query.from_user.id, query.data.split('#')[1], False)
         await show(client, query, await chat.film_list('mine', query.from_user))
+
+
+@Client.on_callback_query(filters.regex(r'^sv#'))
+async def save_from_list(client, query):
+    if not await listed(query):
+        return
+    _, film_id, page = query.data.split('#')
+    films, user = temp.APP, query.from_user
+    if not films.visible(film_id):
+        return await query.answer('This film is not here any more.', show_alert=True)
+    on = film_id not in await films.saved(user.id)
+    await films.save(user.id, film_id, on)
+    await show(client, query, await chat.film_list('add', user, int(page)), 'Saved' if on else 'Removed')
 
 
 @Client.on_callback_query(filters.regex(r'^al(#|$)'))
@@ -192,7 +205,7 @@ async def save_film(client, query):
         return await query.answer('This film is not in the film list, so it can’t be saved.', show_alert=True)
     on = film['_id'] not in await films.saved(query.from_user.id)
     await films.save(query.from_user.id, film['_id'], on)
-    await query.answer('Saved. Send /mylist to see your list.' if on else 'Removed from your list.')
+    await query.answer('Saved in 📁 My saved movies.' if on else 'Removed from your saved movies.')
     await ui.edit_buttons(client, query.message, under_file(file_id, films, on))
 
 

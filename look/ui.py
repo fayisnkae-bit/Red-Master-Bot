@@ -25,7 +25,7 @@ API = 'https://api.telegram.org'
 PICTURES = Path(__file__).resolve().parent.parent / 'pictures'
 BLUE, GREEN, RED = 'primary', 'success', 'danger'
 # Words that begin a green or red button. Every other button is blue.
-GREENS = ('✓', '✔', '✅', '🟢', '➕', '📥', '🎬 ', '🤖', '🎞 Quality', '🌐', '📋 My list', '🔔 My alerts', '🔔 Tell me', '💬 Contact', 'Accept ', 'Yes, ')
+GREENS = ('✓', '✔', '✅', '🟢', '➕', '📥', '🎬 ', '🤖', '🎞 Quality', '🌐', '📁 My saved', '🔔 My alerts', '🔔 Tell me', '💬 Contact', 'Accept ', 'Yes, ')
 REDS = ('‹ Back', '✘', '✕', '⚑', '⚠️', '🔐 Close', 'Reject ', 'No, ')
 RED_WORDS = {'close', 'none of these', 'cancel', 'back', 'delete', 'unavailable'}
 GREEN_WORDS = {'yes', 'uploaded', 'verify', 'get file'}

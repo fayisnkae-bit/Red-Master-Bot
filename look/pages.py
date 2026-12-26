@@ -81,7 +81,7 @@ PAGES = {
                                       ('/pbatch', 'like /batch, but nobody can forward the files'), note='Make a link that sends a file to everyone who opens it.\n'),
                    lambda: [back('owners')]),
     'extra': ('owners', commands('🧰 More commands', ('/id', 'the ID of a person or group'), ('/info', 'about a person'), ('/imdb', 'about a film'),
-                                 ('/mylist', 'the films you saved')), lambda: [back('owners')]),
+                                 ('/mylist', 'the movies you saved')), lambda: [back('owners')]),
     'about': ('about', f'<b>MASTER 4.0</b>\nFilms in your language.\n\nOwner: @{APP_ADMIN}\n\n'
               'Pictures: “Sintel” and “Tears of Steel”, © Blender Foundation, '
               '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and recoloured.',
