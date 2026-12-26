@@ -61,7 +61,7 @@ class Films:
         self.sources = sources  # the bot's file collections
         self.tmdb = tmdb
         self.films = {}
-        self.auto = False
+        self.auto = True  # new films with a clear name show without waiting for an admin
         self.lock = asyncio.Lock()
         self.counts = None
         self.reader = READER
@@ -69,7 +69,7 @@ class Films:
     async def load(self):
         self.films = {f['_id']: f async for f in self.films_col.find({})}
         saved = await self.settings_col.find_one({'_id': 'app'}) or {}
-        self.auto = bool(saved.get('auto'))
+        self.auto = bool(saved.get('auto', True))
         self.reader = saved.get('reader', 1)
 
     async def run(self, every=60):
@@ -112,6 +112,7 @@ class Films:
                 if file_id in known or not is_video(name, row.get('mime_type'), row.get('file_type')):
                     continue
                 await self._add_file(by_key, file_id, name, row.get('file_size') or 0, row.get('caption'))
+            await self._show_waiting()
         self.counts = mark
 
     async def _add_file(self, by_key, file_id, name, size, caption):
@@ -124,10 +125,15 @@ class Films:
             await self._put(film, files=film['files'] + [entry])
             return
         film = self.blank(title=got['title'] or name, year=got['year'], keys=[key], files=[entry],
-                          state=WAITING if got['clear'] else CHECK)
+                          state=(SHOWN if self.auto else WAITING) if got['clear'] else CHECK)
         by_key[key] = film
         self.films[film['_id']] = film
         await self.films_col.insert_one(dict(film))
+
+    async def _show_waiting(self):
+        if self.auto:
+            for film in [f for f in self.films.values() if f['state'] == WAITING]:
+                await self._put(film, state=SHOWN)
 
     async def _read_again(self, rows):
         """Correct names that an older parse() read. Films an admin edited, or TMDB knows, stay as they are."""
@@ -166,7 +172,7 @@ class Films:
     async def look_up(self):
         """Ask TMDB about films it has not been asked about yet."""
         if not self.tmdb:
-            return  # Names alone are not enough to show a film to everyone, so an admin decides.
+            return
         failed = 0
         for film in [f for f in self.films.values() if not f['looked'] and f['state'] != CHECK]:
             try:
@@ -187,8 +193,8 @@ class Films:
                     await self._drop(film)
                     continue
                 fields = {'looked': True, 'info': info}
-                if film['state'] == WAITING:
-                    fields['state'] = (SHOWN if self.auto else WAITING) if info else CHECK
+                if film['state'] == WAITING and not info:
+                    fields['state'] = CHECK
                 await self._put(film, **fields)
             await asyncio.sleep(0.1)
 
@@ -263,7 +269,7 @@ class Films:
                 ranked = sorted(((score(f), f) for f in films), key=lambda x: -x[0])
                 found = [f for s, f in ranked if s >= 0.65][:4]
                 close = bool(found)
-        return {'films': [self.card(f) for f in found[:60]], 'close': close, 'genres': genres, 'langs': langs}
+        return {'films': [self.card(f) for f in found[:200]], 'close': close, 'genres': genres, 'langs': langs}
 
     def visible(self, film_id):
         film = self.films.get(film_id) if isinstance(film_id, str) else None
@@ -277,6 +283,10 @@ class Films:
         await self.users.update_one({'_id': user_id}, change, upsert=True)
 
     # What admins do
+
+    def to_do(self):
+        states = [f['state'] for f in self.films.values()]
+        return {'waiting': states.count(WAITING), 'check': states.count(CHECK)}
 
     def admin_row(self, film):
         cinema, ott = self.dates(film)
@@ -296,6 +306,8 @@ class Films:
     async def set_auto(self, on):
         await self.settings_col.update_one({'_id': 'app'}, {'$set': {'auto': bool(on)}}, upsert=True)
         self.auto = bool(on)
+        async with self.lock:
+            await self._show_waiting()
 
     async def set_state(self, film_id, state):
         async with self.lock:

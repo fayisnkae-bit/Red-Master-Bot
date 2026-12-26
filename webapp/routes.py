@@ -91,7 +91,7 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
 
     @ask('home')
     async def home(user, data, boss):
-        return {**films.home(), 'admin': boss, 'saved': await films.saved(user['id'])}
+        return {**films.home(), 'admin': boss, 'saved': await films.saved(user['id']), **({'todo': films.to_do()} if boss else {})}
 
     @ask('search')
     async def search(user, data, boss):

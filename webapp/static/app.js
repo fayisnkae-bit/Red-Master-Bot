@@ -20,7 +20,7 @@ const el = (id) => document.getElementById(id);
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const pic = (path, size) => /^\/[\w-]+\.(jpg|png|webp)$/.test(path || '') ? `https://image.tmdb.org/t/p/${size}${path}` : '';
 
-const S = { tab: 'home', lang: 'en', home: null, found: null, mine: null, saved: new Set(), admin: false, q: '', genre: 0, filmLang: '', film: null, file: '', drop: false, over: null, list: null, state: 'waiting', aq: '', form: null, busy: false };
+const S = { tab: 'home', lang: 'en', home: null, found: null, mine: null, saved: new Set(), admin: false, q: '', genre: 0, filmLang: '', film: null, file: '', drop: false, over: null, list: null, state: 'shown', aq: '', form: null, busy: false };
 const t = () => TEXT[S.lang];
 
 class Stop extends Error {}
@@ -56,14 +56,20 @@ const header = () => `<header><div class="brand" role="img" aria-label="MASTER 4
 const fail = (message) => `<div class="empty"><p>${esc(message)}</p><br><button class="glass" data-do="again">${esc(t().again)}</button></div>`;
 const name = (f, tag = 'h1') => `<${tag} class="name${f.title.length > 24 ? ' long' : ''}">${esc(f.title)}</${tag}>`;
 
+// Only admins get `todo`.
+function todo() {
+  const n = S.home.todo || {}, one = n.waiting ? ['waiting', n.waiting, 'new film is waiting', 'new films are waiting'] : n.check ? ['check', n.check, 'file needs its film name', 'files need their film names'] : null;
+  return one ? `<div class="todo"><span>${one[1]} ${one[1] === 1 ? one[2] : one[3]}</span><button class="main" data-do="todo" data-id="${one[0]}">See ${one[1] === 1 ? 'it' : 'them'}</button></div>` : '';
+}
+
 // Screens
 const VIEWS = {
   home() {
     const h = S.home; if (!h) return '<div class="wait"></div>';
     const f = h.hero, src = f && (pic(f.backdrop, 'w1280') || pic(f.poster, 'w780'));
-    if (!f) return header() + `<div class="top"></div><p class="empty">${esc(t().empty)}</p>`;
+    if (!f) return header() + `<div class="top"></div>${todo()}<p class="empty">${esc(t().empty)}</p>`;
     return header() + `<div class="hero">${src ? `<img src="${src}" alt="">` : ''}<div class="shade"></div><div class="herotext"><div class="small" style="font-weight:600">${esc(t().tonight)}</div>${name(f)}<div class="small">${meta(f)}</div><div class="two"><button class="main" data-do="film" data-id="${esc(f.id)}">${icon('play', 20)}${esc(t().see)}</button><button class="glass" data-do="save" data-id="${esc(f.id)}">${esc(S.saved.has(f.id) ? t().saved : t().save)}</button></div></div></div>`
-      + row(t().week, h.week) + row(t().ott, h.ott, (x) => coming(x, x.ott)) + row(t().soon, h.cinema, (x) => coming(x, x.cinema))
+      + todo() + row(t().week, h.week) + row(t().ott, h.ott, (x) => coming(x, x.ott)) + row(t().soon, h.cinema, (x) => coming(x, x.cinema))
       + (h.langs.length > 1 ? `<section><h2>${esc(t().byLang)}</h2><div class="chips">${chips('byLang', '', h.langs.map((l) => [l, LANG_NAMES[l]]))}</div></section>` : '')
       + (h.more.length ? `<section><h2>${esc(t().more)}</h2><div class="grid">${h.more.map(poster).join('')}</div></section>` : '')
       + '<p class="tmdb">Film details and pictures: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>';
@@ -85,14 +91,14 @@ const VIEWS = {
   admin() {
     const l = S.list, c = l?.counts || {};
     return `<h1 class="top" style="padding-top:calc(24px + var(--top))">Films</h1><div class="pad"><button class="main" data-do="edit" data-id="">Add a film</button>
-      <button class="line" style="border:0;margin:8px 0" role="switch" aria-checked="${!!l?.auto}" data-do="auto"><span>Show new films automatically<span class="sub" style="font-weight:400">${l?.auto ? 'New films with a clear name appear at once.' : 'New films wait here until you tap Show.'}</span></span><span class="switch"></span></button></div>
+      <button class="line" style="border:0;margin:8px 0" role="switch" aria-checked="${!!l?.auto}" data-do="auto"><span>Show new films automatically<span class="sub" style="font-weight:400">${l?.auto ? 'Films you index appear by themselves in about a minute.' : 'New films wait here until you tap Show.'}</span></span><span class="switch"></span></button></div>
       <label class="find">${icon('search', 20)}<input id="aq" type="search" autocomplete="off" aria-label="Find a film" placeholder="Find a film" value="${esc(S.aq)}"></label>
       <div class="chips">${chips('state', S.state, [['waiting', 'New'], ['check', 'To check'], ['shown', 'Shown'], ['hidden', 'Hidden']].map(([k, n]) => [k, `${n} ${c[k] ?? ''}`]))}</div><div id="rows" class="pad" style="padding-top:14px">${VIEWS.rows()}</div>`;
   },
   rows() {
     const l = S.list; if (!l) return '<div class="empty"></div>';
     const note = !l.tmdb ? '<p class="names" style="padding-bottom:14px">Posters, stories and trailers are not switched on yet. They need the TMDB key.</p>' : '';
-    const help = { waiting: 'No new films. Films you index show here in about a minute.', check: 'No files to check.', shown: 'No films in the app yet.', hidden: 'No hidden films.' };
+    const help = { waiting: 'No films are waiting.', check: 'No files to check. A file comes here when its name is unclear.', shown: 'No films in the app yet.', hidden: 'No hidden films.' };
     return note + (l.films.length ? l.films.map((f) => `<div class="item">${art(f)}<div class="what"><button class="what" data-do="edit" data-id="${esc(f.id)}"><strong>${esc(f.title)}${f.tonight ? ' ★' : ''}</strong><span class="sub">${esc([f.year, langs(f), f.files.length ? f.files.length + (f.files.length === 1 ? ' file' : ' files') : 'No file'].filter(Boolean).join(' · '))}</span>${f.state === 'check' ? `<span class="names">${esc(f.files.map((x) => x.name).join(', '))}</span>` : ''}</button><div class="tiny">${f.state === 'shown' ? `<button class="glass" data-do="hide" data-id="${esc(f.id)}">Hide</button>` : f.state === 'check' ? '' : `<button class="main" data-do="show" data-id="${esc(f.id)}">Show</button>`}<button class="glass" data-do="edit" data-id="${esc(f.id)}">${f.state === 'check' ? 'Choose the film' : 'Edit'}</button></div></div></div>`).join('') + (l.total > l.films.length ? `<p class="names">Showing ${l.films.length} of ${l.total}. Search to find others.</p>` : '') : `<p class="empty">${S.aq ? 'No film found.' : help[S.state]}</p>`);
   },
 };
@@ -186,6 +192,7 @@ const DO = {
   trailer() { S.over = 'trailer'; drawOver(); },
   youtube() { const link = 'https://www.youtube.com/watch?v=' + encodeURIComponent(S.film.trailer); shut(); if (tg?.openLink) tg.openLink(link); else window.open(link, '_blank', 'noopener'); },
   // Admin
+  todo(id) { S.state = id; S.list = null; go('admin'); },
   state(id) { S.state = id; S.list = null; draw(); return adminLook(); },
   async auto() { const on = !S.list?.auto; await api('admin/auto', { on }); toast(on ? 'New films will show automatically.' : 'New films will wait for you.'); return adminLook(); },
   async show(id) { await api('admin/state', { id, state: 'shown' }); toast('Shown in the app.'); return adminLook(); },
@@ -227,6 +234,7 @@ S.lang = TEXT[own] ? own : 'en';
 if (tg) {
   tg.ready(); tg.expand();
   if (tg.isVersionAtLeast?.('6.1')) { tg.setHeaderColor('#06080c'); tg.setBackgroundColor('#06080c'); tg.BackButton.onClick(() => { if (S.over) shut(); else if (S.film) DO.back(); }); }
+  if (tg.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#06080c');
   if (tg.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes?.();
 }
 draw();

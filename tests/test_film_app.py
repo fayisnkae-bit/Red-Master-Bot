@@ -114,15 +114,18 @@ class FakeTMDB(TMDB):
 
 class World:
     """An app with two empty file databases, like the bot's."""
-    def __init__(self, tmdb=None, everyone=True):
+    def __init__(self, tmdb=None, everyone=True, auto=False):
         self.client = AsyncIOMotorClient(URI)
         self.name = f'film_app_test_{os.getpid()}_{time.time_ns()}'
         self.db, self.tmdb, self.everyone = self.client[self.name], tmdb, everyone
+        self.auto = auto
         self.sent, self.can_send, self.banned = [], True, []
 
     async def __aenter__(self):
         self.films = Films(self.db, [self.db.andi, self.db.andi2], self.tmdb)
         await self.films.load()
+        assert self.films.auto is True
+        self.films.auto = self.auto
 
         async def send(user, file_id):
             self.sent.append((user['id'], file_id))
@@ -269,19 +272,44 @@ def test_details_and_auto():
             assert len((await w.ask('admin/options', {'title': 'Rain'}, user=1))['films']) == 2
             done = await w.ask('admin/save', {'id': rain['id'], 'title': 'Rain', 'year': '2021', 'tmdb': 3, 'show': True, 'getfile': True}, user=1)
             assert done['tmdb'] == 3 and done['state'] == 'shown'
-            # Automatic mode shows only films that TMDB is sure about.
+            # Automatic mode also shows films that TMDB does not know.
             await w.ask('admin/auto', {'on': True}, user=1)
             tmdb.raw[4] = raw_film(4, 'Night Bus', 2026)
             await w.add('e', 'Night Bus 2026 720p mkv')
             await w.add('f', 'Not A Film 2026 720p mkv')
             await w.films.sync()
             await w.films.look_up()
-            assert {f['title']: f['state'] for f in w.films.films.values() if f['year'] == 2026} == {'Night Bus': 'shown', 'Not A Film': 'check'}
+            assert {f['title']: f['state'] for f in w.films.films.values() if f['year'] == 2026} == {'Night Bus': 'shown', 'Not A Film': 'shown'}
         async with World(FakeTMDB(broken=True)) as w:
             await w.add('a', 'Highland Road 2027 720p mkv')
             await w.films.sync()
             await w.films.look_up()
             assert next(iter(w.films.films.values()))['looked'] is False   # asked again next time
+    run(work)
+
+
+@needs_db
+def test_many_files_need_no_approval():
+    async def work():
+        async with World(auto=True) as w:
+            for i in range(100):
+                await w.add(f'f{i}', f'Film Number {i // 2} 2026 Malayalam {(480, 720)[i % 2]}p mkv')
+            await w.add('odd', 'VID 2034 mp4')
+            await w.films.sync()
+            assert len((await w.ask('search'))['films']) == 50
+            assert (await w.ask('home', user=1))['todo'] == {'waiting': 0, 'check': 1}
+            assert 'todo' not in await w.ask('home')
+            hide = next(f for f in w.films.films.values() if f['state'] == 'shown')
+            await w.films.set_state(hide['_id'], 'hidden')
+            await w.add('new', 'Another One 2026 720p mkv')
+            await w.films.sync()
+            assert hide['state'] == 'hidden' and len((await w.ask('search'))['films']) == 50
+        async with World() as w:
+            await w.add('a', 'Rain Road 2026 720p mkv')
+            await w.films.sync()
+            assert (await w.ask('home', user=1))['todo'] == {'waiting': 1, 'check': 0} and not (await w.ask('search'))['films']
+            await w.ask('admin/auto', {'on': True}, user=1)     # films already waiting show too
+            assert len((await w.ask('search'))['films']) == 1
     run(work)
 
 
