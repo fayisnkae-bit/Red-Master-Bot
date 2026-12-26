@@ -1,8 +1,8 @@
-"""What people see around the chat: the button beside the message box, the list behind /, the description, the about text and the bot's picture."""
+"""What people see around the chat: the list behind the Menu button, the description, the about text and the bot's picture."""
 import logging
 import zlib
 from pathlib import Path
-from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL
+from info import ADMINS, APP_ADMIN, APP_MODE
 from .pages import may_use_app
 from .ui import Refused, _call
 
@@ -13,16 +13,23 @@ START = ('start', '🏠 Start')
 SEARCH = ('search', '🔍 Search movies')
 STATUS = ('status', '📊 Status')
 
-# People see this before they press Start. At most 512 letters.
-DESCRIPTION = '''🎬 🄼🄰🅂🅃🄴🅁 4.0 🎬
+
+def bold(words):
+    """Telegram does not allow bold text in a description, so these are bold letters of their own."""
+    return ''.join(chr(0x1D5D4 + ord(x) - 65) if 'A' <= x <= 'Z' else chr(0x1D5EE + ord(x) - 97) if 'a' <= x <= 'z' else
+                   chr(0x1D7EC + ord(x) - 48) if '0' <= x <= '9' else x for x in words)
+
+
+# People see this before they press Start. At most 512 letters, and a bold letter counts as two.
+DESCRIPTION = bold('''🎬 MASTER 4.0 🎬
 🍿 Your cinema files are here 🍿
-━━━━━━━━━━━━
+
 🔍 SEARCH – write a film name
 🎧 CHOOSE – language and quality
 📥 WATCH – get your file
-🔔 ALERTS – know when a film is added
-━━━━━━━━━━━━
-👇 Tap START and enjoy the show!'''
+🔔 ALERTS – when a film is added
+
+👇 Tap START and enjoy the show!''')
 # On the bot's profile, and in links to the bot. At most 120 letters.
 ABOUT = f'🎬 Films in your language. Write a film name and get your file.\n💬 Admin: @{APP_ADMIN}'
 
@@ -42,16 +49,16 @@ def _list(*commands):
 
 async def set_up(settings):
     """`settings` is the collection that remembers what was set, so that later changes in BotFather are kept."""
-    website = {'type': 'web_app', 'text': '🌐 Movies Website', 'web_app': {'url': APP_URL}}
+    menu = {'type': 'commands'}  # The Menu button, which opens the list
     everyone = may_use_app(0)
     await _try('setMyCommands', {'commands': _list(*([WEBSITE] if everyone else []), START, SEARCH, STATUS), 'scope': {'type': 'all_private_chats'}})
     await _try('setMyCommands', {'commands': _list(*([WEBSITE] if everyone else []), START, SEARCH), 'scope': {'type': 'all_group_chats'}})
-    await _try('setChatMenuButton', {'menu_button': website if everyone else {'type': 'commands'}})
+    await _try('setChatMenuButton', {'menu_button': menu})
     for admin in (x for x in ADMINS if isinstance(x, int)):
         allowed = may_use_app(admin)
         # This does not work for an admin who never started the bot. The others still get theirs.
         await _try('setMyCommands', {'commands': _list(*([WEBSITE] if allowed else []), START, SEARCH, STATUS), 'scope': {'type': 'chat', 'chat_id': admin}})
-        await _try('setChatMenuButton', {'chat_id': str(admin), 'menu_button': website if allowed else {'type': 'commands'}})
+        await _try('setChatMenuButton', {'chat_id': str(admin), 'menu_button': menu})
 
     picture = PICTURE.read_bytes()
     done = await settings.find_one({'_id': 'profile'}) or {}

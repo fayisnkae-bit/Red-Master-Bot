@@ -548,7 +548,7 @@ def test_pictures_are_remembered():
 def test_menu():
     """The menu and profile are set at the start. Texts and the picture only when they changed, so changes in BotFather are kept."""
     from look import menu
-    assert len(menu.DESCRIPTION) <= 512 and len(menu.ABOUT) <= 120
+    assert len(menu.DESCRIPTION.encode('utf-16-le')) <= 1024 and 'START' in __import__('unicodedata').normalize('NFKC', menu.DESCRIPTION) and len(menu.ABOUT) <= 120
 
     async def check():
         calls, broken = [], set()
@@ -575,7 +575,7 @@ def test_menu():
             assert lists[json.dumps({'type': 'all_group_chats'})] == ['start', 'search']
             assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['website', 'start', 'search', 'status']
             buttons = {x.get('chat_id'): x['menu_button']['type'] for m, x in calls if m == 'setChatMenuButton'}
-            assert buttons[None] == 'commands' and buttons[str(BOSS)] == 'web_app'
+            assert buttons[None] == buttons[str(BOSS)] == 'commands'
             photo = next(x for m, x in calls if m == 'setMyProfilePhoto')
             assert photo['photo'] == {'type': 'static', 'photo': 'attach://file'} and photo['file'] == menu.PICTURE.read_bytes()
             for again in (['setMyProfilePhoto'], []):  # What failed is tried again, the rest is not
