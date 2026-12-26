@@ -15,7 +15,7 @@ STATUS = ('status', '📊 Status')
 
 # People see this before they press Start. At most 512 letters.
 DESCRIPTION = '''🎬 🄼🄰🅂🅃🄴🅁 4.0 🎬
-🍿 Your cinema in Telegram 🍿
+🍿 Your cinema files are here 🍿
 ━━━━━━━━━━━━
 🔍 SEARCH – write a film name
 🎧 CHOOSE – language and quality
