@@ -201,12 +201,18 @@ const DO = {
     try {
       const r = await api('get', { id: S.film.id, file: S.file });
       if (r.slow) return toast(t().slow);
-      S.chat = r.chat;
+      S.chat = r.chat; S.sent = r.sent;
       if (r.sent) { S.over = 'sent'; drawOver(); }
       DO.chat();
     } finally { S.busy = false; if (S.film) drawFilm(); }
   },
-  chat() { if (tg?.openTelegramLink) tg.openTelegramLink(S.chat); else location.href = S.chat; },
+  chat() {
+    if (!tg?.close) { location.href = S.chat; return; }
+    // The app lies on top of the bot's chat, so closing it shows the file. A link is needed only when
+    // the person must join first, or opened the app from another chat (Telegram then gives chat_type).
+    if (S.sent && !tg.initDataUnsafe?.chat_type) return tg.close();
+    tg.openTelegramLink(S.chat); setTimeout(() => tg.close(), 300);
+  },
   trailer() { S.over = 'trailer'; drawOver(); },
   youtube() { const link = 'https://www.youtube.com/watch?v=' + encodeURIComponent(S.film.trailer); shut(); if (tg?.openLink) tg.openLink(link); else window.open(link, '_blank', 'noopener'); },
   // Admin
