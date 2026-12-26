@@ -71,7 +71,7 @@ function big(f) {
 async function shrink(file) {
   let image;
   try { image = await createImageBitmap(file); } catch { throw new Stop('This picture could not be read. Choose a JPG or PNG picture.'); }
-  const scale = Math.min(1, 600 / image.width, 1200 / image.height), c = document.createElement('canvas');
+  const scale = Math.min(1, 800 / image.width, 1600 / image.height), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(image.width * scale)); c.height = Math.max(1, Math.round(image.height * scale));
   const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(image, 0, 0, c.width, c.height); image.close();
   for (const q of [0.85, 0.7, 0.5, 0.3]) { const data = c.toDataURL('image/jpeg', q); if (data.length < 330000 || q === 0.3) return data; }

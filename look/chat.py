@@ -19,12 +19,13 @@ from . import draw, ui
 from .files import LANGUAGES, RECENT, Results, caption, clean, film_of, full_name, read, search, under_file
 from .pages import bot_link, in_group
 from .store import Joins, seat
-from .ui import BLUE, GREEN, b, mention
+from .ui import b, mention
 
 logger = logging.getLogger(__name__)
 SOURCES = [Media.collection, Media2.collection]
 JOINS = Joins(db)
 DELETE_AFTER, MISSING_AFTER = 600, 120
+TMDB = 'https://image.tmdb.org/t/p/'  # The film website gives only the end of a picture's address
 PER_LIST = 4
 NOT_YOURS = 'This list is for someone else. Write the film name to get your own.'
 OLD = 'This list is old. Please write the film name again.'
@@ -49,7 +50,7 @@ async def open_bot(query, payload, words='📥 Open the bot'):
     except UrlInvalid:
         # Telegram can refuse the bot's own link here, but still accepts it on a button
         await query.answer()
-        await ui.send(query._client, query.message.chat.id, f'{mention(query.from_user)}, tap the button to go on.', [[b(words, url=bot_link(payload), style=BLUE)]])
+        await ui.send(query._client, query.message.chat.id, f'{mention(query.from_user)}, tap the button to go on.', [[b(words, url=bot_link(payload))]])
 
 
 def delete_later(client, chat_id, seconds, *message_ids):
@@ -64,12 +65,24 @@ def film_photo(film):
     """A wide picture with the film's name. It is made only once."""
     films = temp.APP
     title, year = films.title(film), film['year'] or film['info'].get('year')
-    source = film.get('poster') or film['info'].get('backdrop') or film['info'].get('poster') or ''
+    source = film.get('poster') or film['info'].get('poster') or film['info'].get('backdrop') or ''
 
     async def make():
-        body = await films.image(source) if film.get('poster') else await ui.fetch(source) if source else None
+        body = await films.image(source) if film.get('poster') else await ui.fetch(f"{TMDB}{'w780' if film['info'].get('poster') else 'w1280'}{source}") if source else None
         return await draw.banner(title, year, body)
     return f"film:{film['_id']}:{source}:{title}:{year}", make
+
+
+def choose_photo(film, what):
+    """The picture above the languages or qualities of a film. It is made only once."""
+    title, year = temp.APP.title(film), film['year'] or film['info'].get('year')
+    line = f'{title} · {year}' if year else title
+    if not draw.can_write(line):
+        return what
+
+    async def make():
+        return await draw.with_line(what, line)
+    return f'{what}:{line}', make
 
 
 def has_picture(film):
@@ -173,8 +186,23 @@ async def send_results(client, message, files, **more):
     return sent
 
 
-async def show_results(client, query, results):
-    await ui.edit(client, query.message, results.text(mention(query.from_user)), await result_rows(query.message.chat, results))
+def pictured(message, results):
+    """Whether this list shows a picture of its film."""
+    return bool(message.photo and results.film is not None and not results.cap)
+
+
+async def show_results(client, query, results, back=False):
+    """`back`: the languages or qualities were shown, so the film's own picture must return."""
+    photo = film_photo(results.film) if back and pictured(query.message, results) else None
+    await ui.edit(client, query.message, results.text(mention(query.from_user)), await result_rows(query.message.chat, results), photo)
+
+
+async def show_choices(client, query, results, what):
+    rows = results.language_rows() if what == 'language' else results.quality_rows()
+    if results.cap:
+        return await ui.edit_buttons(client, query.message, rows)
+    photo = choose_photo(results.film, what) if pictured(query.message, results) else None
+    await ui.edit(client, query.message, results.choose_text(mention(query.from_user), what), rows, photo)
 
 
 async def film_view(client, message, user, film, back=''):
@@ -227,7 +255,7 @@ async def not_found(client, message, text):
     if not cards:
         return None if talking else await not_here(client, message.chat, message.from_user, asked, message.id)
     rows = [[b(full_name(c['title'], c['year']) + (' · ' + ', '.join(LANGUAGES[x] for x in c['langs'][:3]) if c['langs'] else ''),
-               f"sg#{asked.key}#{c['id']}", style=BLUE)] for c in cards]
+               f"sg#{asked.key}#{c['id']}")] for c in cards]
     sent = await ui.send(client, message.chat.id, f'🔍 <b>No film named “{html.escape(asked.title)}”</b>\nDid you mean one of these, {mention(message.from_user)}?',
                          rows + [[b('None of these', f'sg#{asked.key}#')]], reply_to=message.id)
     await tidy(client, message.chat, sent.id, message.id)
@@ -241,22 +269,30 @@ async def tidy(client, chat, sent_id, asked_id=None):
 
 async def missing_view(asked, who, mine):
     count = await temp.WAITS.count(asked.title, asked.year) if temp.WAITS else 0
-    text = f'{who}, I can message you when it is added.' if temp.WAITS else f'{who}, this film is not here yet.'
+    text = f'{who}, I {"will" if mine else "can"} message you when it is added.' if temp.WAITS else f'{who}, this film is not here yet.'
     if count:
         text += f"\n👥 {count} {'person is' if count == 1 else 'people are'} waiting for this film"
-    tell = [b('✓ I will message you', f'wait#{asked.key}', style=GREEN) if mine else b('🔔 Tell me when it is added', f'wait#{asked.key}', style=BLUE)]
+    tell = [b('✓ I will message you', f'wait#{asked.key}') if mine else b('🔔 Tell me when it is added', f'wait#{asked.key}')]
     return text, [tell if temp.WAITS else [],
                   [b('🔍 Check spelling', url=f'https://www.google.com/search?q={quote_plus(asked.text + " movie")}'), b('Close', f'shut#{asked.key}')]]
 
 
+async def missing_photo(asked, mine):
+    line, name = asked.title + (f' · {asked.year}' if asked.year else ''), 'waiting' if mine else 'missing'
+    return (None, await draw.with_line(name, line)) if draw.can_write(line) else name
+
+
+def name_first(asked, text):
+    """The film's name above the text, for names our pictures can't show."""
+    return f'🔍 <b>{html.escape(full_name(asked.title, asked.year))}</b> is not here yet.\n{text}'
+
+
 async def not_here(client, chat, user, asked, reply_to=None):
-    line = asked.title + (f' · {asked.year}' if asked.year else '')
     mine = bool(user and temp.WAITS and await temp.WAITS.has(user.id, asked.title, asked.year))
     text, rows = await missing_view(asked, mention(user), mine)
-    body = await draw.missing(line)
-    if not body:
-        text = f'🔍 <b>{html.escape(line)}</b> is not here yet.\n' + text
-    sent = await ui.send(client, chat.id, text, rows, (None, body) if body else 'missing', reply_to=reply_to)
+    if not draw.can_write(asked.title):
+        text = name_first(asked, text)
+    sent = await ui.send(client, chat.id, text, rows, await missing_photo(asked, mine), reply_to=reply_to)
     await tidy(client, chat, sent.id)
     return sent
 
@@ -273,7 +309,7 @@ def wait_sender(client):
     async def send(user_id, film):
         name = html.escape(full_name(temp.APP.title(film), film['year'] or film['info'].get('year')))
         try:
-            await ui.send(client, user_id, f'<b>🔔 {name} is here!</b>\nYou asked me to tell you.', [[b('📥 Get the film', f"film#{film['_id']}", style=GREEN)]])
+            await ui.send(client, user_id, f'<b>🔔 {name} is here!</b>\nYou asked me to tell you.', [[b('📥 Get the film', f"film#{film['_id']}")]])
             return True
         except Exception as e:
             logger.info(f'Someone on the waiting list could not be told: {type(e).__name__}')
@@ -326,23 +362,23 @@ async def film_list(kind, user, page=0, lang=''):
         move.append(b('🌐 Language', f'nl#{lang}'))
     if page < pages - 1:
         move.append(b('Next page ›', f'{kind}#{page + 1}#{lang}'))
-    rows = [[b(str(n), f"film#{f['_id']}#{kind}#{page}#{lang}", style=BLUE) for n, f in enumerate(shown, 1)], move, [b('🏠 Home', 'start')]]
+    rows = [[b(str(n), f"film#{f['_id']}#{kind}#{page}#{lang}") for n, f in enumerate(shown, 1)], move, [b('🏠 Home', 'start')]]
     return 'list' if kind == 'mine' else 'new', text, rows
 
 
 def new_languages(now):
     films = temp.APP
     langs = [x for x in LANGUAGES if any(x in films.langs(f) for f in films.shown() if f['files'] and f['getfile'])]
-    buttons = [b(('✓ ' if x == now else '') + LANGUAGES[x], f'new#0#{x}', style=GREEN if x == now else None) for x in langs]
-    return [[b(('' if now else '✓ ') + 'All languages', 'new#0#', style=None if now else GREEN)], *(buttons[i:i + 2] for i in range(0, len(buttons), 2)),
+    buttons = [b(('✓ ' if x == now else '') + LANGUAGES[x], f'new#0#{x}') for x in langs]
+    return [[b(('' if now else '✓ ') + 'All languages', 'new#0#')], *(buttons[i:i + 2] for i in range(0, len(buttons), 2)),
             [b('‹ Back', f'new#0#{now}')]]
 
 
 async def alerts_page(user):
     films = temp.APP
     on = (await films.users.find_one({'_id': user.id}) or {}).get('alerts', [])
-    choices = [b(('✓ ' if x in on else '') + LANGUAGES[x], f'al#{x}', style=GREEN if x in on else None) for x in CHOICES if x != 'all']
-    rows = [[b(('✓ ' if 'all' in on else '') + 'All new films', 'al#all', style=GREEN if 'all' in on else None)],
+    choices = [b(('✓ ' if x in on else '') + LANGUAGES[x], f'al#{x}') for x in CHOICES if x != 'all']
+    rows = [[b(('✓ ' if 'all' in on else '') + 'All new films', 'al#all')],
             *(choices[i:i + 2] for i in range(0, len(choices), 2))]
     text = '<b>🔔 My alerts</b>\nI message you here when new films are added.\nTap a language to turn it on or off.'
     waiting = await temp.WAITS.of(user.id) if temp.WAITS else []

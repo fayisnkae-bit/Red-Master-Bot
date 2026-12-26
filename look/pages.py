@@ -1,7 +1,7 @@
 """The bot's pages in a private chat: welcome, help, and the pages for group owners and admins."""
 from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL, CHNL_LNK, GRP_LNK
 from utils import temp
-from .ui import BLUE, GREEN, b, name_of
+from .ui import b, name_of
 
 ADMIN = f'https://t.me/{APP_ADMIN}'
 
@@ -18,10 +18,10 @@ def home(user):
     listed = temp.APP is not None
     return 'welcome', (f'<b>Hello {name_of(user)} 👋</b>\nWhat do you want to watch tonight?\n'
                        '<blockquote>✍️ Write a film name, like <b>Sintel 2010</b></blockquote>'), [
-        [b('🎬 Show new movies', app=APP_URL, style=GREEN)] if may_use_app(user.id) else [],
-        [b('🔍 Search', 'find', style=BLUE)] + ([b('🆕 New films', 'new#0#', style=BLUE)] if listed else []),
-        [b('🔔 My alerts', 'al', style=GREEN)] if listed else [],
-        [b('📺 Movie group', url=GRP_LNK, style=BLUE), b('🍿 New OTT films', url=CHNL_LNK, style=BLUE)],
+        [b('🎬 Show new movies', app=APP_URL)] if may_use_app(user.id) else [],
+        [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
+        [b('🔔 My alerts', 'al')] if listed else [],
+        [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)],
         [b('❔ Help', 'help'), b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true')]]
 
 
@@ -29,7 +29,7 @@ def in_group(user):
     """The answer to /start in a group, and the text under a new member's ticket."""
     return (f'<b>Hello {name_of(user)} 👋</b>\nGood to have you here.\n\nTo get a film, write its name in this group.\n'
             '<blockquote>Sintel 2010</blockquote>'), [
-        [b('🤖 Start the bot', url=bot_link('hi'), style=BLUE)],
+        [b('🤖 Start the bot', url=bot_link('hi'))],
         [b('❔ How to search', 'how'), b('🍿 New OTT films', url=CHNL_LNK)]]
 
 
@@ -49,7 +49,7 @@ PAGES = {
     'owners': ('owners', '<b>👥 For group owners</b>\nLet your members get films in your own group.\n\n'
                '<b>1.</b> Add the bot to your group.\n<b>2.</b> Make it an admin there.\n<b>3.</b> Write a film name to try it.\n\n'
                'To change how the bot works in your group, send /settings there.', lambda: [
-                   [b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=BLUE)],
+                   [b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true')],
                    [b('💬 Auto replies', 'filters'), b('🔗 Connect a group', 'coct')],
                    [b('🔎 Film search', 'autofilter'), b('📦 File links', 'store_file')],
                    [b('🧰 More commands', 'extra')], back()]),
@@ -76,10 +76,10 @@ PAGES = {
                                  ('/mylist', 'the films you saved')), lambda: [back('owners')]),
     'about': ('about', f'<b>MASTER 4.0</b>\nFilms in your language.\n\nOwner: @{APP_ADMIN}\n\n'
               'Pictures: “Sintel” and “Tears of Steel”, © Blender Foundation, '
-              '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and darkened.',
-              lambda: [[b('💬 Contact admin', url=ADMIN, style=BLUE)], [b('📺 Movie group', url=GRP_LNK), b('Source code', 'source')], back()]),
+              '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and recoloured.',
+              lambda: [[b('💬 Contact admin', url=ADMIN)], [b('📺 Movie group', url=GRP_LNK), b('Source code', 'source')], back()]),
     'source': ('about', '<b>Source code</b>\nThis bot is an open source project.', lambda: [back('about')]),
-    'owner_info': ('about', f'<b>Bot owner</b>\n@{APP_ADMIN}', lambda: [[b('💬 Contact admin', url=ADMIN, style=BLUE)], back('start')]),
+    'owner_info': ('about', f'<b>Bot owner</b>\n@{APP_ADMIN}', lambda: [[b('💬 Contact admin', url=ADMIN)], back('start')]),
 }
 ADMIN_PAGES = {
     'admin': ('admin', '<b>🛠 Admin tools</b>\nOnly admins see this.', lambda: [
@@ -101,7 +101,7 @@ def page(name, user):
     if name == 'help':
         return 'help', ('<b>1.</b> Write the film name here or in the group.\n<b>2.</b> Choose the language and quality.\n<b>3.</b> The bot sends you the file.\n\n'
                         '<b>Tip:</b> add the year to find it faster.'), [
-            [b('💬 Contact admin', url=ADMIN, style=BLUE)], [b('⚑ Report a problem', 'rp')],
+            [b('💬 Contact admin', url=ADMIN)], [b('⚑ Report a problem', 'rp')],
             [b('👥 Group owners', 'owners'), b('ℹ️ About', 'about')],
             [b('🛠 Admin tools', 'admin')] if user.id in ADMINS else [], [b('🏠 Home', 'start')]]
     found = PAGES.get(name) or (ADMIN_PAGES.get(name) if user.id in ADMINS else None)

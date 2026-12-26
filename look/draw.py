@@ -1,13 +1,17 @@
 """Pictures made for one person or one film: the ticket with a seat number, and film banners."""
 import asyncio
 import io
+import logging
 from functools import lru_cache
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 from .ui import PICTURES
 
+logger = logging.getLogger(__name__)
 FONT = str(PICTURES / 'oswald-bold.ttf')
-SEAT = (1043, 313, 230)  # Centre and widest size of the number on ticket.jpg
-W, H = 1280, 621
+SEAT = (2085, 622, 460)  # Centre and widest size of the number on ticket.jpg
+W, H = 2560, 1244
+LINE = {'language': 1072, 'quality': 1072, 'missing': 1076, 'waiting': 1132}  # Where the film's name goes
+PALE = '#9ecbff'
 
 
 @lru_cache(maxsize=64)
@@ -26,34 +30,35 @@ def can_write(text):
     return bool(text) and set(text) <= _letters()
 
 
-def _fit(text, size, width, least=28):
+def _fit(text, size, width, least=56):
     while size > least and _font(size).getlength(text) > width:
-        size -= 4
+        size -= 8
     return _font(size)
 
 
 def _jpeg(image):
     out = io.BytesIO()
-    image.convert('RGB').save(out, 'JPEG', quality=86)
+    image.convert('RGB').save(out, 'JPEG', quality=88)
     return out.getvalue()
 
 
 def _ticket(seat):
     image = Image.open(PICTURES / 'ticket.jpg').convert('RGB')
     x, y, width = SEAT
-    layer = Image.new('RGBA', (320, 220))
-    ImageDraw.Draw(layer).text((160, 110), seat, font=_fit(seat, 132, width), fill='#2f8fe6', anchor='mm')
+    layer = Image.new('RGBA', (640, 440))
+    ImageDraw.Draw(layer).text((320, 220), seat, font=_fit(seat, 270, width), fill='#2f8fe6', anchor='mm')
     layer = layer.rotate(3, Image.BICUBIC)
-    image.paste(layer, (x - 160, y - 110), layer)
+    image.paste(layer, (x - 320, y - 220), layer)
     return _jpeg(image)
 
 
-def _missing(line):
-    image = Image.open(PICTURES / 'missing.jpg').convert('RGB')
-    font = _fit(line, 52, 900, 40)
-    while font.getlength(line) > 900:
+def _with_line(name, line):
+    """One of our pictures with the film's name on it."""
+    image, most = Image.open(PICTURES / f'{name}.jpg').convert('RGB'), 1050
+    font = _fit(line, 100, most, 72)
+    while font.getlength(line) > most:
         line = line[:-2].rstrip('… ') + '…'
-    ImageDraw.Draw(image).text((74, 374), line, font=font, fill='#d5dae3', anchor='lm')
+    ImageDraw.Draw(image).text((140, LINE[name]), line, font=font, fill=PALE, anchor='ls')
     return _jpeg(image)
 
 
@@ -68,48 +73,69 @@ def _lines(text, size, width):
                 lines[-1] = longer
             else:
                 lines.append(word)
-        if len(lines) <= 2 and all(_font(size).getlength(x) <= width for x in lines) or size <= 44:
+        if len(lines) <= 2 and all(_font(size).getlength(x) <= width for x in lines) or size <= 88:
             return lines[:2], _font(size)
-        size -= 6
+        size -= 12
 
 
-def _banner(title, under, body):
-    image = None
+def _card(poster, size, angle=0, light=1.05):
+    """A poster with round corners and a thin light edge."""
+    w, h = size
+    card = ImageEnhance.Brightness(ImageOps.fit(poster, size, Image.LANCZOS, centering=(.5, .3))).enhance(light)
+    outside, inside = Image.new('L', (w * 2, h * 2)), Image.new('L', (w * 2, h * 2))
+    ImageDraw.Draw(outside).rounded_rectangle((0, 0, w * 2 - 1, h * 2 - 1), 100, fill=255)
+    ImageDraw.Draw(inside).rounded_rectangle((8, 8, w * 2 - 9, h * 2 - 9), 92, fill=255)
+    outside, inside = outside.resize(size, Image.BOX), inside.resize(size, Image.BOX)
+    card = Image.composite(card, Image.new('RGB', size, '#e1f0ff'), inside)
+    card.putalpha(outside)
+    return card.rotate(angle, Image.BICUBIC, expand=True) if angle else card
+
+
+def _put(image, card, x, y):
+    """Place a card by its centre, with a soft shadow."""
+    x, y, pad = x - card.width // 2, y - card.height // 2, 15
+    small = card.getchannel('A').resize((card.width // 8, card.height // 8)).point(lambda a: a * .62)
+    shadow = Image.new('L', (small.width + 2 * pad, small.height + 2 * pad))
+    shadow.paste(small, (pad, pad + 3))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(5.5)).resize((shadow.width * 8, shadow.height * 8), Image.BICUBIC)
+    image.paste('#02060d', (x - pad * 8, y - pad * 8), shadow)
+    image.paste(card, (x, y), card)
+
+
+@lru_cache(maxsize=1)
+def _play():
+    button = Image.new('RGBA', (480, 480))
+    draw = ImageDraw.Draw(button)
+    draw.ellipse((20, 20, 460, 460), fill=(255, 255, 255, 60))
+    draw.ellipse((50, 50, 430, 430), fill=(47, 143, 230, 240))
+    draw.polygon([(190, 145), (190, 335), (345, 240)], fill='white')
+    return button.resize((240, 240), Image.LANCZOS)
+
+
+def _banner(title, year, body):
+    """The film's name and year, and its poster in front of two darker copies. Without a poster, the city scene."""
+    poster = None
     if body:
         try:
             poster = ImageOps.exif_transpose(Image.open(io.BytesIO(body))).convert('RGB')
-            if poster.width > poster.height:
-                right = ImageOps.fit(poster, (900, H), Image.LANCZOS, centering=(.5, .3))
-                image = Image.new('RGB', (W, H), '#06080c')
-                image.paste(right, (W - 900, 0))
-            else:
-                image = ImageOps.fit(poster, (W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(34))
-                image = ImageEnhance.Brightness(image).enhance(.5)
         except Exception:
-            image = body = None
-    if image is None:
-        image, body = Image.open(PICTURES / 'blank.jpg').convert('RGB').resize((W, H)), None
-    else:
-        shade = Image.linear_gradient('L').rotate(270).resize((760, H))  # Dark on the left, clear on the right
-        if poster.width > poster.height:
-            image.paste('#06080c', (W - 900, 0), shade)
-        else:
-            image.paste('#06080c', (0, 0), shade)
-            tall = ImageOps.fit(poster, (380, 561), Image.LANCZOS, centering=(.5, .3))
-            mask = Image.new('L', tall.size)
-            ImageDraw.Draw(mask).rounded_rectangle((0, 0, 379, 560), 26, fill=255)
-            image.paste(tall, (W - 380 - 60, 30), mask)
-    logo = Image.open(PICTURES / 'logo.png')
-    image.paste(logo, (62, 50), logo)
+            logger.info('A poster could not be opened')
+    image = Image.open(PICTURES / ('film.jpg' if poster else 'blank.jpg')).convert('RGB')
+    if poster:
+        side = _card(poster, (540, 784), 0, .52)
+        _put(image, side.rotate(13, Image.BICUBIC, expand=True), 1684, 660)
+        _put(image, side.rotate(-13, Image.BICUBIC, expand=True), 2224, 660)
+        _put(image, _card(poster, (704, 1024)), 1954, 620)
+        image.paste(_play(), (1954 - 120, 620 - 120), _play())
     draw = ImageDraw.Draw(image)
-    y = H - 70
-    if can_write(under):
-        draw.text((70, y), under, font=_font(48), fill='#d5dae3', anchor='ls')
-        y -= 78
+    y = 1102
+    if can_write(year):
+        draw.text((140, y), year, font=_font(100), fill=PALE, anchor='ls')
+        y -= 162
     if can_write(title):
-        lines, font = _lines(title.upper(), 140, 700)
+        lines, font = _lines(title.upper(), 256, 1200)
         for line in reversed(lines):
-            draw.text((66, y), line, font=font, fill='white', anchor='ls')
+            draw.text((132, y), line, font=font, fill='white', anchor='ls')
             y -= int(font.size * 1.12)
     return _jpeg(image)
 
@@ -118,8 +144,8 @@ async def ticket(number):
     return await asyncio.to_thread(_ticket, f'M{number}')
 
 
-async def missing(line):
-    return await asyncio.to_thread(_missing, line) if can_write(line) else None
+async def with_line(name, line):
+    return await asyncio.to_thread(_with_line, name, line)
 
 
 async def banner(title, year, body=None):

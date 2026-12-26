@@ -20,7 +20,12 @@ from info import BOT_TOKEN
 logger = logging.getLogger(__name__)
 API = 'https://api.telegram.org'
 PICTURES = Path(__file__).resolve().parent.parent / 'pictures'
-BLUE, GREEN = 'primary', 'success'
+BLUE, GREEN, RED = 'primary', 'success', 'danger'
+# Words that begin a green or red button. Every other button is blue.
+GREENS = ('✓', '✔', '✅', '🟢', '➕', '📥', '🎬 ', '🤖', '🎞 Quality', '🌐', '📋 My list', '🔔 My alerts', '🔔 Tell me', '💬 Contact', 'Accept ', 'Yes, ')
+REDS = ('‹ Back', '✘', '✕', '⚑', '⚠️', '🔐 Close', 'Reject ', 'No, ')
+RED_WORDS = {'close', 'none of these', 'cancel', 'back', 'delete', 'unavailable'}
+GREEN_WORDS = {'yes', 'uploaded', 'verify', 'get file'}
 _sent = {}  # Picture name -> Telegram's file id, so each picture is uploaded once
 _state = {'session': None, 'off_until': 0}
 
@@ -29,11 +34,9 @@ class Refused(Exception):
     pass
 
 
-def b(text, data=None, url=None, app=None, style=None):
+def b(text, data=None, url=None, app=None):
     """One button: `data` for the bot, `url` for a link, `app` for the film app."""
     button = {'text': text}
-    if style:
-        button['style'] = style
     if url:
         button['url'] = url
     elif app:
@@ -59,8 +62,64 @@ def plain(rows):
     return InlineKeyboardMarkup(rows) if rows else None
 
 
+def colour(button, place=0):
+    """Green for the main action and what is on, red for going back and what is off, blue for the rest."""
+    text = button['text']
+    if text.startswith(REDS) or text.strip().lower() in RED_WORDS:
+        return RED
+    if button.get('callback_data', '').startswith('setgs#'):  # Group settings: the name, then its value
+        return GREEN if place else BLUE
+    return GREEN if text.startswith(GREENS) or text.strip().lower() in GREEN_WORDS else BLUE
+
+
 def _keyboard(rows):
-    return json.dumps({'inline_keyboard': [row for row in rows or [] if row]})
+    return json.dumps({'inline_keyboard': [[{**x, 'style': colour(x, n)} for n, x in enumerate(row)] for row in rows or [] if row]})
+
+
+def from_plain(markup):
+    """Pyrogram's buttons in the Bot API's form, or None if there is one this does not know."""
+    rows = []
+    for row in getattr(markup, 'inline_keyboard', None) or []:
+        rows.append([])
+        for x in row:
+            button = {'text': x.text}
+            if x.url:
+                button['url'] = x.url
+            elif isinstance(x.callback_data, str):
+                button['callback_data'] = x.callback_data
+            elif x.web_app:
+                button['web_app'] = {'url': x.web_app.url}
+            elif x.switch_inline_query is not None:
+                button['switch_inline_query'] = x.switch_inline_query
+            elif x.switch_inline_query_current_chat is not None:
+                button['switch_inline_query_current_chat'] = x.switch_inline_query_current_chat
+            else:
+                return None
+            rows[-1].append(button)
+    return rows
+
+
+class Coloured:
+    """Put before Pyrogram's Client: the buttons of messages that Pyrogram sends get their colours right after."""
+    async def _colour(self, sent, markup):
+        rows = from_plain(markup)
+        if rows and getattr(sent, 'chat', None):
+            try:
+                await _call('editMessageReplyMarkup', {'chat_id': str(sent.chat.id), 'message_id': str(sent.id), 'reply_markup': _keyboard(rows)})
+            except Refused as e:
+                logger.info(f'Buttons stay plain: {e}')
+        return sent
+
+
+def _then_colour(name):
+    async def method(self, *args, **more):
+        return await self._colour(await getattr(super(Coloured, self), name)(*args, **more), more.get('reply_markup'))
+    method.__name__ = name
+    return method
+
+
+for _name in ('send_message', 'send_photo', 'send_cached_media', 'edit_message_text', 'edit_message_caption', 'edit_message_media', 'edit_message_reply_markup'):
+    setattr(Coloured, _name, _then_colour(_name))
 
 
 def _picture(photo):

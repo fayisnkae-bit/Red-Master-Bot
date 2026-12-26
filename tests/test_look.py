@@ -62,12 +62,12 @@ class Bot:
         rows = json.loads(fields['reply_markup'])['inline_keyboard']
         assert all(row for row in rows)
         for x in (x for row in rows for x in row):
-            assert len(x.get('callback_data', '').encode()) <= 64 and x['text'] and x.get('style') in (None, 'primary', 'success'), x
+            assert len(x.get('callback_data', '').encode()) <= 64 and x['text'] and x.get('style') in ('primary', 'success', 'danger'), x
             assert not re.search('[\u1d00-\u1d7f\ua730\ua731\U0001d400-\U0001d7ff]', x['text']), x
             assert re.fullmatch(r'[\w-]{0,64}', x.get('url', '').partition('?start=')[2]), x
         body = form['photo'].file.read() if 'photo' in form and not isinstance(form['photo'], str) else None
         if body:
-            assert Image.open(io.BytesIO(body)).size[0] == 1280
+            assert Image.open(io.BytesIO(body)).size[0] == 2560
         text = fields.get('text') or fields.get('caption') or media.get('caption') or ''
         assert len(text) <= 1024
         for tag in ('b', 'a', 'blockquote', 'code'):
@@ -273,22 +273,25 @@ async def everything():
         settings['max_btn'] = True
 
         # 5. Language and quality
-        call = find(await bot.press(ANU, f'lg#{key}', GROUP), 'editMessageCaption')[0]
+        call = find(await bot.press(ANU, f'lg#{key}', GROUP), 'editMessageMedia')[0]
         assert 'Choose the language' in call.text and words(call) == [['✓ All languages'], ['English · 3', 'Tamil · 2'], ['‹ Back to the files']]
-        call = find(await bot.press(ANU, f'sl#{key}#ta', GROUP), 'editMessageCaption')[0]
+        call = find(await bot.press(ANU, f'sl#{key}#ta', GROUP), 'editMessageMedia')[0]
         assert '2 files found · Tamil' in call.text and words(call)[0] == ['🎞 Quality', '🌐 Tamil']
-        call = find(await bot.press(ANU, f'ql#{key}', GROUP), 'editMessageCaption')[0]
+        call = find(await bot.press(ANU, f'ql#{key}', GROUP), 'editMessageMedia')[0]
         assert words(call) == [['✓ All'], ['1080p · 1', '720p · 1'], ['‹ Back to the files']]
-        call = find(await bot.press(ANU, f'sq#{key}#720p', GROUP), 'editMessageCaption')[0]
+        call = find(await bot.press(ANU, f'sq#{key}#720p', GROUP), 'editMessageMedia')[0]
         assert '1 file found · 720p · Tamil' in call.text and ['720p · Tamil · 717 MB'] in words(call)
-        assert '2 files' not in find(await bot.press(ANU, f'sl#{key}#en', GROUP), 'editMessageCaption')[0].text
+        assert '2 files' not in find(await bot.press(ANU, f'sl#{key}#en', GROUP), 'editMessageMedia')[0].text
         await bot.press(ANU, f'sq#{key}#', GROUP)
-        assert 'editMessageCaption' in [c.method for c in await bot.press(ANU, f'bk#{key}', GROUP)]
+        assert 'editMessageMedia' in [c.method for c in await bot.press(ANU, f'bk#{key}', GROUP)]
         RECENT.clear()  # After a restart, the buttons still work
-        assert 'Choose the language' in find(await bot.press(ANU, f'lg#{key}', GROUP, reply_to=asked), 'editMessageCaption')[0].text
+        assert 'Choose the language' in find(await bot.press(ANU, f'lg#{key}', GROUP, reply_to=asked), 'editMessageMedia')[0].text
         RECENT.clear()
         assert (await bot.press(ANU, f'lg#{key}', GROUP))[0].text == chat.OLD
         assert (await bot.press(ANU, 'next_1_2_3', GROUP))[0].text == chat.OLD
+
+        call = find(await bot.press(ANU, f'lg#{key}', GROUP, photo=None, reply_to=asked), 'editMessageText')[0]  # No picture before, none now
+        assert [[x['style'] for x in row] for row in call.rows] == [['success'], ['primary', 'primary'], ['danger']]
 
         # 6. Not found
         call = (await bot.write(ANU, 'sintal', GROUP))[0]
@@ -304,13 +307,15 @@ async def everything():
         call = (await bot.write(ANU, 'Film X 2026', GROUP))[0]
         ask, asked = f'{GROUP}-{bot.last.id}', bot.last
         assert call.method == 'sendPhoto' and isinstance(call.picture, bytes) and 'waiting' not in call.text and words(call) == [['🔔 Tell me when it is added'], ['🔍 Check spelling', 'Close']]
-        assert 'Film+X+2026' in button(call, 'spelling')['url'] and button(call, 'Tell me')['style'] == 'primary'
+        assert 'Film+X+2026' in button(call, 'spelling')['url'] and button(call, 'Tell me')['style'] == 'success' and button(call, 'Close')['style'] == 'danger'
         calls = await bot.press(ANU, f'wait#{ask}', GROUP, reply_to=asked)
-        call = find(calls, 'editMessageCaption')[0]
+        call = find(calls, 'editMessageMedia')[0]
+        assert 'Anu &lt;3</a>, I will message' in call.text and isinstance(call.picture, bytes)  # Its own picture
         assert 'I will message you when Film X (2026)' in calls[0].text and button(call, '✓ I will message you')['style'] == 'success' and '1 person is waiting' in call.text
         assert 'I will message you when it is added' in (await bot.press(ANU, f'wait#{ask}', GROUP))[0].text
         calls = await bot.press(BEN, f'wait#{ask}', GROUP, reply_to=asked)
-        assert '2 people are waiting' in find(calls, 'editMessageCaption')[0].text
+        call = find(calls, 'editMessageCaption')[0]
+        assert '2 people are waiting' in call.text and may([call], '✓ I will message you')  # The message is Anu's, and Anu still waits
         await people.delete_user(BEN)  # Someone who never started the bot is taken there first
         await temp.WAITS.remove(BEN, temp.WAITS.key('Film X', 2026))
         url = (await bot.press(BEN, f'wait#{ask}', GROUP, reply_to=asked))[0].url
@@ -446,3 +451,38 @@ def add(films, title, year):
     film = films.blank(title=title, year=year, keys=[title], state='shown', files=[{'id': title, 'q': '720p', 'langs': ['hi'], 'size': 5, 'name': f'{title} {year} 720p Hindi mkv'}])
     films.films[film['_id']] = film
     return film
+
+
+def test_colours():
+    """Group settings and other messages from Pyrogram get their colours right after they are sent."""
+    async def check():
+        bot = Bot()
+        server = TestServer(app := web.Application())
+        app.router.add_post('/bot{token}/{method}', bot.api)
+        await server.start_server()
+        ui.API, before = str(server.make_url('')).rstrip('/'), ui.API
+        ui._state.update(session=None, off_until=0)
+
+        class Plain:
+            async def send_message(self, chat_id, text, reply_markup=None):
+                return N(id=7, chat=N(id=chat_id))
+
+        class Both(ui.Coloured, Plain):
+            pass
+        k = types.InlineKeyboardButton
+        rows = [[k('Imdb', 'setgs#imdb#True#1'), k('✔ On', 'setgs#imdb#True#1')], [k('Max Buttons', 'setgs#max_btn#True#1'), k('10', 'setgs#max_btn#True#1')],
+                [k('ShortLink', 'setgs#is_shortlink#False#1'), k('✘ Off', 'setgs#is_shortlink#False#1')], [k('🔐 Close', 'close_data'), k('Site', url='https://a.example')]]
+        try:
+            assert (await Both().send_message(GROUP, 'x', reply_markup=types.InlineKeyboardMarkup(rows))).id == 7
+            assert [[x['style'] for x in row] for row in bot.calls[0].rows] == [['primary', 'success'], ['primary', 'success'], ['primary', 'danger'], ['danger', 'primary']]
+            assert bot.calls[0].edits == 7 and len(bot.calls) == 1
+            await Both().send_message(GROUP, 'x')
+            await Both().send_message(GROUP, 'x', reply_markup=types.ForceReply())
+            assert len(bot.calls) == 1
+            bot.api_works = False  # Colours fail: the message is still sent
+            assert (await Both().send_message(GROUP, 'x', reply_markup=types.InlineKeyboardMarkup(rows))).id == 7
+        finally:
+            await ui._state['session'].close()
+            ui._state['session'], ui.API = None, before
+            await server.close()
+    LOOP.run_until_complete(check())

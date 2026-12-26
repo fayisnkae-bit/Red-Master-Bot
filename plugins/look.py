@@ -1,5 +1,4 @@
 """The buttons and pages of the bot's look. This file loads before pm_filter, so its buttons are answered here."""
-import html
 import time
 from pyrogram import Client, filters
 from pyrogram.types import ForceReply
@@ -192,12 +191,8 @@ async def change_results(client, query):
         results.page = 0
     await query.answer()
     if what in ('ql', 'lg'):
-        text = results.choose_text(mention(query.from_user), 'language' if what == 'lg' else 'quality')
-        rows = results.language_rows() if what == 'lg' else results.quality_rows()
-        if results.cap:
-            return await ui.edit_buttons(client, query.message, rows)
-        return await ui.edit(client, query.message, text, rows)
-    await chat.show_results(client, query, results)
+        return await chat.show_choices(client, query, results, 'language' if what == 'lg' else 'quality')
+    await chat.show_results(client, query, results, back=what != 'pg')
 
 
 @Client.on_callback_query(filters.regex(r'^all#'))
@@ -254,12 +249,13 @@ async def tell_me(client, query):
     if not await temp.WAITS.add(user.id, asked.title, asked.year):
         return await query.answer('You are waiting for 20 films already. Remove one in My alerts first.', show_alert=True)
     await query.answer(f'OK! I will message you when {full_name(asked.title, asked.year)[:100]} is added.', show_alert=True)
-    # Everyone sees the same buttons, so only the person who asked turns the button green.
+    # Everyone sees the same message, so it changes only for the person who asked.
     who = query.message.reply_to_message.from_user if query.message.reply_to_message else None
-    text, rows = await chat.missing_view(asked, mention(who or user), user.id == asked.user)
+    mine = user.id == asked.user
+    text, rows = await chat.missing_view(asked, mention(who or user), mine or await temp.WAITS.has(asked.user, asked.title, asked.year))
     if not (query.message.photo and chat.draw.can_write(asked.title)):
-        text = f'🔍 <b>{html.escape(full_name(asked.title, asked.year))}</b> is not here yet.\n' + text
-    await ui.edit(client, query.message, text, rows)
+        text = chat.name_first(asked, text)
+    await ui.edit(client, query.message, text, rows, await chat.missing_photo(asked, True) if mine and query.message.photo else None)
 
 
 @Client.on_callback_query(filters.regex(r'^shut#'))

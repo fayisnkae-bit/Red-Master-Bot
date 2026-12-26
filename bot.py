@@ -22,6 +22,7 @@ from datetime import date, datetime
 import pytz
 from aiohttp import ClientSession, ClientTimeout, web
 from plugins import web_server
+from look.ui import Coloured
 from sample_info import tempDict
 
 
@@ -37,7 +38,7 @@ async def keep_awake(url, interval=300):
                 logging.warning(f"Keep awake visit failed: {e!r}")
 
 
-class Bot(Client):
+class Bot(Coloured, Client):
 
     def __init__(self):
         super().__init__(

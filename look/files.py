@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from pyrogram.enums import ParseMode
 from info import CHNL_LNK, CUSTOM_FILE_CAPTION, GRP_LNK
 from webapp.parse import SERIES, norm, parse
-from .ui import BLUE, GREEN, b
+from .ui import b
 
 LANGUAGES = {'en': 'English', 'ta': 'Tamil', 'ml': 'Malayalam', 'hi': 'Hindi', 'te': 'Telugu', 'kn': 'Kannada', 'bn': 'Bengali',
              'mr': 'Marathi', 'pa': 'Punjabi', 'ko': 'Korean', 'ja': 'Japanese', 'zh': 'Chinese'}
@@ -89,7 +89,7 @@ def under_file(file_id, films=None, saved=False):
     """The buttons under a sent file."""
     first = [b('🎞 Other files', f'of#{file_id}')]
     if films and film_of(films, file_id):
-        first.append(b('✓ In my list', f'my#{file_id}', style=GREEN) if saved else b('➕ My list', f'my#{file_id}'))
+        first.append(b('✓ In my list', f'my#{file_id}') if saved else b('➕ My list', f'my#{file_id}'))
     return [first, links()]
 
 
@@ -196,9 +196,9 @@ class Results:
         """`button(file)` gives what a tapped file does: {'data': …} or {'url': …}."""
         rows, choose = [], []
         if self.q or len(self.qualities()) > 1:
-            choose.append(b(f'🎞 {self.q or "Quality"}', f'ql#{self.key}', style=BLUE if self.q else None))
+            choose.append(b(f'🎞 {self.q or "Quality"}', f'ql#{self.key}'))
         if self.lang or len(self.languages()) > 1:
-            choose.append(b(f'🌐 {LANGUAGES.get(self.lang, "Language")}', f'lg#{self.key}', style=BLUE if self.lang else None))
+            choose.append(b(f'🌐 {LANGUAGES.get(self.lang, "Language")}', f'lg#{self.key}'))
         rows.append(choose)
         named = len(self.films()) > 1
         for f in self.on_page():
@@ -209,7 +209,7 @@ class Results:
                 size = size_text(f.file_size)
                 rows.append([b(text.replace(f' · {size}', '').replace(f'{size} · ', ''), **button(f)), b(size, **button(f))])
         if len(self.on_page()) > 1:
-            rows.append([b('📥 Send all to me', f'all#{self.key}', style=GREEN)])
+            rows.append([b('📥 Send all to me', f'all#{self.key}')])
         if self.pages() > 1:
             rows.append([b('‹', f'pg#{self.key}#{self.page - 1}'), b(f'{self.page + 1} / {self.pages()}', 'pages'), b('›', f'pg#{self.key}#{self.page + 1}')])
         if self.back:
@@ -223,8 +223,8 @@ class Results:
         return self._choices('sq', [(x, f'{x} · {n}') for x, n in self.qualities()], self.q, 'All')
 
     def _choices(self, kind, choices, now, everything):
-        rows = [[b(('' if now else '✓ ') + everything, f'{kind}#{self.key}#', style=None if now else GREEN)]]
-        buttons = [b(('✓ ' if x == now else '') + text, f'{kind}#{self.key}#{x}', style=GREEN if x == now else None) for x, text in choices]
+        rows = [[b(('' if now else '✓ ') + everything, f'{kind}#{self.key}#')]]
+        buttons = [b(('✓ ' if x == now else '') + text, f'{kind}#{self.key}#{x}') for x, text in choices]
         rows += [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
         return rows + [[b('‹ Back to the files', f'bk#{self.key}')]]
 
