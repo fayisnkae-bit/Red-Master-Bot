@@ -424,6 +424,33 @@ def test_vote_and_pick(monkeypatch):
 
 
 @needs_db
+def test_joining_keeps_saves_and_votes():
+    async def work():
+        async with World(auto=True) as w:
+            for i, name in enumerate(('Rain Road 2026 720p mkv', 'Rain Rode 2026 1080p mkv', 'Film C 2026 720p mkv', 'VID 2034 mp4')):
+                await w.add(f'j{i}', name)
+            await w.films.sync()
+            ids = {f['title']: f['_id'] for f in w.films.films.values()}
+            road, rode, odd = ids['Rain Road'], ids['Rain Rode'], next(f['_id'] for f in w.films.films.values() if f['state'] == 'check')
+            form = {'title': 'Rain Road', 'year': 2026, 'show': True, 'getfile': True}
+            async def mine(user):
+                return [f['id'] for f in (await w.ask('mine', user=user))['films']]
+            for user, film in ((5, road), (6, rode), (7, road), (7, rode)):
+                await w.ask('save', {'id': film, 'on': True}, user=user)
+            await w.ask('vote', {'choice': road}, user=5)
+            await w.ask('vote', {'choice': rode}, user=6)
+            assert (await w.ask('admin/save', {**form, 'id': odd}, user=1))['id'] == road       # an unclear file joins
+            assert await mine(5) == [road] and (await w.ask('vote', user=5))['mine'] == road
+            assert (await w.ask('admin/save', {**form, 'id': rode}, user=1))['id'] == road      # two shown films become one
+            assert [await mine(u) for u in (5, 6, 7)] == [[road]] * 3
+            v = await w.ask('vote', user=6)
+            assert v['mine'] == road and v['total'] == 2
+            assert [f['id'] for f in (await w.ask('home'))['top']] == [road]
+            assert await w.db.app_saves.count_documents({}) == 3 and len(w.films.films[road]['files']) == 3
+    run(work)
+
+
+@needs_db
 def test_most_saved():
     async def work():
         async with World(auto=True) as w:
@@ -473,7 +500,7 @@ def test_report_message(monkeypatch):
     # Only this function: loading webapp.start needs the running bot.
     source = (Path(__file__).parent.parent / 'webapp/start.py').read_text()
     part = next(n for n in ast.parse(source).body if getattr(n, 'name', '') == 'reporter')
-    space = {'html': html, 'ADMINS': [1, 2], 'LOG_CHANNEL': -9, 'ParseMode': SimpleNamespace(HTML='html'), 'logger': logging.getLogger('x')}
+    space = {'html': html, 'APP_ADMIN': 'boss', 'ADMINS': [1, 2], 'LOG_CHANNEL': -9, 'ParseMode': SimpleNamespace(HTML='html'), 'logger': logging.getLogger('x')}
     exec(ast.unparse(part), space)
     sent, blocked = [], set()
 
@@ -485,7 +512,9 @@ def test_report_message(monkeypatch):
     person = {'id': 5, 'first_name': '<b>A', 'username': 'abc'}
     send = space['reporter'](Bot())
     assert asyncio.run(send(person, 'Film request', '<a href="x">hi</a>')) is True
-    assert [c for c, _ in sent] == [1, 2] and '&lt;b&gt;A' in sent[0][1] and '&lt;a href' in sent[0][1] and 'tg://user?id=5' in sent[0][1]
+    assert [c for c, _ in sent] == ['boss'] and '&lt;b&gt;A' in sent[0][1] and '&lt;a href' in sent[0][1] and 'tg://user?id=5' in sent[0][1]
+    blocked.add('boss')
+    assert asyncio.run(send(person, 'x', 'y')) is True and [c for c, _ in sent[1:]] == [1, 2]
     blocked.update({1, 2})
     assert asyncio.run(send(person, 'x', 'y')) is True and sent[-1][0] == -9
     blocked.add(-9)
@@ -539,7 +568,7 @@ def test_admin_edits():
             await w.films.sync()
             odd = next(f for f in w.films.films.values() if f['state'] == 'check')
             joined = await save(id=odd['_id'], title='Rain Road', year='2027')
-            assert len(joined['files']) == 1 and one['id'] not in w.films.films
+            assert len(joined['files']) == 1 and joined['id'] == one['id'] and odd['_id'] not in w.films.films
             await w.films.sync()
             assert len(w.films.films) == 2
             await w.ask('admin/remove', {'id': joined['id']}, user=1, status=400)   # it has a file
@@ -580,7 +609,7 @@ def test_posters():
             odd = next(f for f in w.films.films.values() if f['state'] == 'check')
             joined = await w.ask('admin/save', {**form, 'id': odd['_id']}, user=1)     # joining keeps the poster
             assert joined['poster'] == second and (await w.http.get(second)).status == 200
-            assert (await w.ask('admin/save', {**form, 'id': odd['_id'], 'poster': ''}, user=1))['poster'] == ''
+            assert (await w.ask('admin/save', {**form, 'id': joined['id'], 'poster': ''}, user=1))['poster'] == ''
             new = await w.ask('admin/save', {'title': 'New One', 'show': True, 'poster': data()}, user=1)
             await w.ask('admin/remove', {'id': new['id']}, user=1)
             assert await w.db.app_images.count_documents({}) == 0

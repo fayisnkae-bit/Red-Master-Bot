@@ -195,6 +195,17 @@ class Films:
         if film.get('poster') and not any(f.get('poster') == film['poster'] for f in self.films.values()):
             await self.images.delete_one({'_id': film['poster']})
 
+    async def _join(self, film, keep):
+        """Remove `film`, whose files are now in `keep`. What people saved and voted for moves too."""
+        gone, stays = film['_id'], keep['_id']
+        await self.users.update_many({'saved': gone}, {'$addToSet': {'saved': stays}})
+        await self.users.update_many({'saved': gone}, {'$pull': {'saved': gone}})
+        for row in await self.saves.find({'film': gone}).to_list(None):
+            await self.saves.update_one({'_id': row['_id'].replace(gone, stays)}, {'$setOnInsert': {'film': stays, 'at': row['at']}}, upsert=True)
+        await self.saves.delete_many({'film': gone})
+        await self.db.app_votes.update_many({'film': gone}, {'$set': {'film': stays}})
+        await self._drop(film)
+
     async def _put_poster(self, film, body):
         """Give the film its own poster, or take it away when `body` is empty."""
         old, new = film.get('poster'), ''
@@ -231,7 +242,7 @@ class Films:
                     # The same film under two spellings.
                     await self._put(twin, keys=list(dict.fromkeys(twin['keys'] + film['keys'])), files=twin['files'] + film['files'],
                                     poster=twin.get('poster') or film.get('poster', ''))
-                    await self._drop(film)
+                    await self._join(film, twin)
                     continue
                 fields = {'looked': True, 'info': info}
                 if film['state'] == WAITING and not info:
@@ -420,14 +431,19 @@ class Films:
                 # The corrected name belongs to a film that is already here: put the files together.
                 fields.update(keys=list(dict.fromkeys(film['keys'] + other['keys'])), files=film['files'] + other['files'],
                               added=max(film['added'], other['added']), poster=film.get('poster') or other.get('poster', ''))
-                if not film['info'] and info is None:
-                    fields['info'] = other['info']
+                if info is None and not data.get('noinfo'):
+                    fields['info'] = film['info'] or other['info']
+                # The film people already see keeps its place, so nobody loses it from their list.
+                if film['state'] != SHOWN or other['state'] == SHOWN:
+                    film, other = other, film
+                unused = {film.get('poster'), other.get('poster')} - {fields['poster'], '', None}
             elif film:
                 fields['keys'] = list(dict.fromkeys(film['keys'] + [key]))
             if film:
                 await self._put(film, **fields)
                 if other:
-                    await self._drop(other)
+                    await self._join(other, film)
+                    await self.images.delete_many({'_id': {'$in': list(unused)}})
             else:
                 film = self.blank(keys=[key], **fields)
                 self.films[film['_id']] = film

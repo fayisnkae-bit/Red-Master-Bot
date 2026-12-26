@@ -258,7 +258,11 @@ const DO = {
   async mood(id) { const p = await api('pick', { mood: id, seen: S.seen }); if (p.film) S.seen.push(p.film.id); S.pick = { ...p, mood: id }; if (S.over === 'pick') drawOver(); },
   another: () => DO.mood(S.pick.mood),
   async vote() { S.over = 'vote'; S.vote = null; drawOver(); S.vote = await api('vote'); if (S.over === 'vote') drawOver(); },
-  async cast(id) { S.vote = await api('vote', { choice: id }); if (S.over === 'vote') drawOver(); },
+  async cast(id) {
+    const show = async (data) => { S.vote = await api('vote', data); if (S.over === 'vote') drawOver(); };
+    // When an admin has just hidden the film, show the new list as well as the message.
+    try { await show({ choice: id }); } catch (e) { if (e.code === 'told') await show({}); throw e; }
+  },
   async puzzle() { S.over = 'puzzle'; S.puzzle = null; drawOver(); S.puzzle = await api('puzzle'); if (S.over === 'puzzle') drawOver(); },
   async answer(id) { S.puzzle = await api('puzzle/answer', { day: S.puzzle.day, choice: id }); if (S.over === 'puzzle') drawOver(); },
   back() { S.film = null; S.drop = false; drawFilm(); if (S.tab === 'mine') mineLook(); },
