@@ -358,7 +358,7 @@ async def film_list(kind, user, page=0, lang=''):
         card = films.card(f)
         about = ', '.join(LANGUAGES[x] for x in card['langs'] if x in LANGUAGES)
         lines.append(f"{'✅ ' if kind == 'add' and f['_id'] in saved else ''}<b>{n}.</b> {html.escape(full_name(card['title'][:80], card['year']))}" + (f' · {about}' if about else ''))
-    hint = 'Tap a number to save the movie. Tap it again to remove it.' if kind == 'add' else 'Tap a number to see the film.'
+    hint = 'Tap a number to save the movie. Tap it again to remove it.' if kind == 'add' else 'Tap a number to get the movie.' if kind == 'mine' else 'Tap a number to see the film.'
     text = f"<b>{title}</b>{f' · {LANGUAGES[lang]}' if lang else ''}\n\n" + ('\n'.join(lines) + f'\n\n{hint}' if lines else empty)
     move = [b('‹ Back', f'{kind}#{page - 1}#{lang}')] if page else []
     if kind == 'new' and len(langs) > 1:
@@ -368,7 +368,10 @@ async def film_list(kind, user, page=0, lang=''):
     if kind == 'add':
         numbers = [b(f"✓ {n}" if f['_id'] in saved else str(n), f"sv#{f['_id']}#{page}") for n, f in enumerate(shown, 1)]
     else:
-        numbers = [b(str(n), f"film#{f['_id']}#{kind}#{page}#{lang}") for n, f in enumerate(shown, 1)]
+        ident = 'filep' if kind == 'mine' and (await get_settings(user.id)).get('file_secure') else 'file'
+        # A saved movie with one file has nothing to choose, so its number is the file's own button.
+        numbers = [b(str(n), f"{ident}#{f['files'][0]['id']}" if kind == 'mine' and len(f['files']) == 1 else f"film#{f['_id']}#{kind}#{page}#{lang}")
+                   for n, f in enumerate(shown, 1)]
     more = {'mine': [b('➕ Save movies', 'add#0#')], 'add': [b('📁 My saved movies', 'mine#0#')]}.get(kind, [])
     return 'new' if kind == 'new' else 'list', text, [numbers, move, more, [b('🏠 Home', 'start')]]
 

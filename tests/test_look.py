@@ -391,6 +391,16 @@ async def everything():
         calls = await bot.press(ANU, button(call, f'✓ {number}')['callback_data'])
         assert any(c.text == 'Removed' for c in calls) and '✅' not in find(calls, 'editMessageMedia')[0].text and not await films.saved(ANU)
         assert 'not here any more' in (await bot.press(ANU, 'sv#gone#0'))[0].text
+        # A saved movie with one file comes straight away. The others show their files first.
+        single = next(f for f in films.shown() if len(f['files']) == 1 and f['getfile'])
+        await films.save(ANU, single['_id'], True)
+        await films.save(ANU, sintel['_id'], True)
+        call = find(await bot.press(ANU, 'mine#0#'), 'editMessageMedia')[0]
+        data = {line.split('. ')[1].split(' (')[0]: button(call, line[0])['callback_data'] for line in re.sub('<.*?>', '', call.text).split('\n') if line[:1].isdigit()}
+        assert data['Sintel'].startswith('film#') and data[films.title(single)] == f"file#{single['files'][0]['id']}"
+        assert find(await bot.press(ANU, data[films.title(single)]), 'file')[0].file == single['files'][0]['id']
+        await films.save(ANU, single['_id'], False)
+        await films.save(ANU, sintel['_id'], False)
         assert "can’t be saved" in (await bot.press(ANU, 'my#c1'))[0].text
 
         # Send all
