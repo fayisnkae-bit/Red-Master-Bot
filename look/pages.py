@@ -18,7 +18,7 @@ def home(user):
     listed = temp.APP is not None
     return 'welcome', (f'<b>Hello {name_of(user)} 👋</b>\nWhat do you want to watch tonight?\n'
                        '<blockquote>✍️ Write a film name, like <b>Sintel 2010</b></blockquote>'), [
-        [b('🌐 Open Movies Website 🍿', app=APP_URL, style=RED)] if may_use_app(user.id) else [],
+        [b('📺 Open Movies Website 🍿', app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
         [b('🔔 My alerts', 'al')] if listed else [],
         [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)],
@@ -28,9 +28,9 @@ def home(user):
 def website(user, private):
     """The answer to /website. Telegram does not allow buttons that open an app in groups, so there it goes through the bot's chat."""
     if not may_use_app(user.id):
-        return '<b>🌐 Movies Website</b>\nIt is not open for everyone yet. Write a film name here to get a film.', []
-    words = '🌐 Open Movies Website 🍿'
-    return '<b>🌐 Movies Website</b>\nTap the button to open it.', [[b(words, app=APP_URL, style=RED) if private else b(words, url=bot_link('website'), style=RED)]]
+        return '<b>📺 Movies Website</b>\nIt is not open for everyone yet. Write a film name here to get a film.', []
+    words = '📺 Open Movies Website 🍿'
+    return '<b>📺 Movies Website</b>\nTap the button to open it.', [[b(words, app=APP_URL, style=RED) if private else b(words, url=bot_link('website'), style=RED)]]
 
 
 def in_group(user):
