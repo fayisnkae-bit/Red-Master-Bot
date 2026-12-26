@@ -521,7 +521,7 @@ def test_new_film_alerts():
             assert await alerts.check() == 0                            # still uploading
             assert await alerts.check(time.time() + 301) == 2
             assert [u for u, _, _ in got] == [5, 6]
-            assert 'Film A' in got[0][1] and 'Tamil' in got[0][1] and 'Hindi' not in got[0][1] and 'New in the app' in got[0][1]
+            assert 'Film A' in got[0][1] and 'Tamil' in got[0][1] and 'Hindi' not in got[0][1] and 'New films' in got[0][1]
             assert 'Film A' in got[1][1] and 'Hindi' in got[1][1] and 'VID' not in got[1][1] and 'ऐप में नया' in got[1][1]
             assert await alerts.check(time.time() + 999) == 0 and len(got) == 2      # once only
             await w.add('a2', 'Film A 2026 Tamil 1080p mkv')                         # another quality is not a new film

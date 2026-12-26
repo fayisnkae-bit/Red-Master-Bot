@@ -1,173 +1,112 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-# (c) @AlbertEinsteinTG
-# TG @COLD_ONEZ
-
+"""The step before a file: joining the owner's channel."""
 import asyncio
-from pyrogram import Client, enums
-from pyrogram.errors import FloodWait, UserNotParticipant
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, Message
-
-from database.join_reqs import JoinReqs
-from info import REQ_CHANNEL, AUTH_CHANNEL, JOIN_REQS_DB, ADMINS, CUSTOM_FILE_CAPTION
-from utils import check_loop_sub, get_size
+import html
+from datetime import datetime
 from logging import getLogger
+from pyrogram.enums import ChatMemberStatus
+from pyrogram.errors import FloodWait, UserNotParticipant
 from database.ia_filterdb import get_file_details
+from database.join_reqs import JoinReqs
+from info import ADMINS, AUTH_CHANNEL, REQ_CHANNEL
+from look import ui
+from look.chat import JOINS
+from look.files import LANGUAGES, full_name, read
 
 logger = getLogger(__name__)
 INVITE_LINK = None
 db = JoinReqs
-
-async def ForceSub(bot: Client, update: Message, file_id: str = False, mode="checksub"):
-
-    global INVITE_LINK
-    auth = ADMINS
-    if update.from_user.id in auth:
-        return True
-
-    if not AUTH_CHANNEL and not REQ_CHANNEL:
-        return True
-
-    is_cb = False
-    if not hasattr(update, "chat"):
-        update.message.from_user = update.from_user
-        update = update.message
-        is_cb = True
-
-    # Create Invite Link if not exists
-    try:
-        # Makes the bot a bit faster and also eliminates many issues realted to invite links.
-        if INVITE_LINK is None:
-            invite_link = (await bot.create_chat_invite_link(
-                chat_id=(int(AUTH_CHANNEL) if not REQ_CHANNEL and not JOIN_REQS_DB else REQ_CHANNEL),
-                creates_join_request=True if REQ_CHANNEL and JOIN_REQS_DB else False
-            )).invite_link
-            INVITE_LINK = invite_link
-            logger.info("Created Req link")
-        else:
-            invite_link = INVITE_LINK
-
-    except FloodWait as e:
-        await asyncio.sleep(e.x)
-        fix_ = await ForceSub(bot, update, file_id)
-        return fix_
-
-    except Exception as err:
-        print(f"Unable to do Force Subscribe to {REQ_CHANNEL}\n\nError: {err}\n\n")
-        await update.reply(
-            text="Something went Wrong.",
-            parse_mode=enums.ParseMode.MARKDOWN,
-            disable_web_page_preview=True
-        )
-        return False
-
-    # Mian Logic
-    if REQ_CHANNEL and db().isActive():
-        try:
-            # Check if User is Requested to Join Channel
-            user = await db().get_user(update.from_user.id)
-            if user and user["user_id"] == update.from_user.id:
-                return True
-        except Exception as e:
-            logger.exception(e, exc_info=True)
-            await update.reply(
-                text="Something went Wrong.",
-                parse_mode=enums.ParseMode.MARKDOWN,
-                disable_web_page_preview=True
-            )
-            return False
-
-    try:
-        if not AUTH_CHANNEL:
-            raise UserNotParticipant
-        # Check if User is Already Joined Channel
-        user = await bot.get_chat_member(
-                   chat_id=(int(AUTH_CHANNEL) if not REQ_CHANNEL and not db().isActive() else REQ_CHANNEL), 
-                   user_id=update.from_user.id
-               )
-        if user.status == "kicked":
-            await bot.send_message(
-                chat_id=update.from_user.id,
-                text="Sorry Sir, You are Banned to use me.",
-                parse_mode=enums.ParseMode.MARKDOWN,
-                disable_web_page_preview=True,
-                reply_to_message_id=update.message_id
-            )
-            return False
-
-        else:
-            return True
-    except UserNotParticipant:
-        text="""**Click The  𝗝𝗢𝗜𝗡 𝗖𝗛𝗔𝗡𝗡𝗘𝗟 Button Then Click Request to join channel and wait you will get the Files..🦋
-
-താഴെയുള്ള 𝗝𝗢𝗜𝗡 𝗖𝗛𝗔𝗡𝗡𝗘𝗟 ക്ലിക്ക് ചെയ്ത ശേഷം Request to join channel ക്ലിക്ക് ചെയ്ത് കാത്തിരിക്കുക നിങ്ങൾക്ക് ആവശ്യമുള്ള Files ലഭിക്കുന്നതാണ്..🥰**"""
-
-        buttons = [
-            [
-                InlineKeyboardButton("📢 JOIN CHANNEL 📢", url=invite_link)
-            ]
-        ]
-        
-        if file_id is False:
-            buttons.pop()
-
-        if not is_cb:
-            sh = await update.reply(
-                text=text,
-                quote=True,
-                reply_markup=InlineKeyboardMarkup(buttons),
-                parse_mode=enums.ParseMode.MARKDOWN,
-            )
-            check = await check_loop_sub(bot, update)
-            if check:
-                bc = await send_file(bot, update, mode, file_id)
-                await sh.delete() 
-                if bc:
-                    return True
-            else:
-                return False
-        return False
-
-    except FloodWait as e:
-        await asyncio.sleep(e.x)
-        fix_ = await ForceSub(bot, update, file_id)
-        return fix_
-
-    except Exception as err:
-        print(f"Something Went Wrong! Unable to do Force Subscribe.\nError: {err}")
-        await update.reply(
-            text="Something went Wrong.",
-            parse_mode=enums.ParseMode.MARKDOWN,
-            disable_web_page_preview=True
-        )
-        return False
+WAIT_FOR_JOIN = 300
+MEMBERS = (ChatMemberStatus.MEMBER, ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.OWNER, ChatMemberStatus.RESTRICTED)
 
 
 def set_global_invite(url: str):
     global INVITE_LINK
     INVITE_LINK = url
 
-async def send_file(client, query, ident, file_id):
-    files_ = await get_file_details(file_id)
-    if not files_:
-        return True
-    files = files_[0]
-    title = files.file_name
-    size = get_size(files.file_size)
-    f_caption = files.file_name
-    if CUSTOM_FILE_CAPTION:
+
+async def invite_link(client):
+    """One link for everyone: making a new one each time is slow."""
+    if INVITE_LINK is None:
         try:
-            f_caption = CUSTOM_FILE_CAPTION.format(file_name='' if title is None else title,
-                                                   file_size='' if size is None else size,
-                                                   file_caption='' if f_caption is None else f_caption)
-        except Exception as e:
-            logger.exception(e)
-            f_caption = f_caption
-    if f_caption is None:
-        f_caption = f"{title}"
-    await client.send_cached_media(
-        chat_id=query.from_user.id,
-        file_id=file_id,
-        caption=f_caption,
-        protect_content=True if ident == 'checksubp' else False
-        )
+            link = await client.create_chat_invite_link(chat_id=REQ_CHANNEL or int(AUTH_CHANNEL), creates_join_request=bool(REQ_CHANNEL))
+        except FloodWait as e:
+            await asyncio.sleep(e.value)
+            return await invite_link(client)
+        set_global_invite(link.invite_link)
+    return INVITE_LINK
+
+
+async def joined_channel(client, user):
+    """Whether this person joined the channel, or asked to join it."""
+    if REQ_CHANNEL and await db().get_user(user.id):
+        return True
+    try:
+        member = await client.get_chat_member(REQ_CHANNEL or int(AUTH_CHANNEL), user.id)
+    except UserNotParticipant:
+        return False
+    if member.status not in MEMBERS:
+        return False
+    if REQ_CHANNEL:  # A member from before: remembered, so that the other checks know it too
+        await db().add_user(user.id, user.first_name, user.username, datetime.now())
+    return True
+
+
+async def film_line(file_id):
+    found = await get_file_details(file_id) if file_id else None
+    if not found:
+        return '<b>🎬 Almost there!</b>\n'
+    file = read(file_id, found[0].file_name, found[0].file_size, found[0].caption)
+    name = full_name(file.title, file.year) if file.clear else found[0].file_name
+    about = ' · '.join(x for x in (html.escape(name[:150]), file.episode, file.q, ', '.join(LANGUAGES[x] for x in file.langs[:3])) if x)
+    return f'<b>🎬 {about}</b>\nYour file is ready!\n'
+
+
+async def ForceSub(client, user, payload, file_id=None):
+    """True when this person can have files. If not, they get the join message, and `payload` is opened when they join."""
+    if user.id in ADMINS or not (AUTH_CHANNEL or REQ_CHANNEL):
+        return True
+    try:
+        if await joined_channel(client, user):
+            return True
+        link = await invite_link(client)
+    except Exception:
+        logger.exception('The join step does not work. Is the bot an admin of the channel?')
+        await client.send_message(user.id, 'Something went wrong. Please try again in a minute.')
+        return False
+    ask = '<b>Request to join</b>' if REQ_CHANNEL else '<b>Join</b>'
+    text = (await film_line(file_id) + f'\nTap the button below, then tap {ask}. I will send the file here directly.\n'
+            '<blockquote>താഴെയുള്ള ബട്ടൺ അമർത്തി ചാനലിൽ ചേരൂ. ഫയൽ ഉടൻ ഇവിടെ വരും.</blockquote>')
+    sent = await ui.send(client, user.id, text, [[ui.b('📢 Join the channel, I will send the file', url=link, style=ui.BLUE)]], 'join')
+    before = await JOINS.keep(user.id, payload, sent.id)
+    if before:
+        await forget(client, user.id, before['message'])
+    if not REQ_CHANNEL:  # Without join requests, Telegram does not tell the bot, so it looks for a while
+        asyncio.create_task(watch(client, user, sent.id))
+    return False
+
+
+async def forget(client, user_id, message_id):
+    try:
+        await client.delete_messages(user_id, message_id)
+    except Exception as e:
+        logger.info(f'A join message could not be deleted: {type(e).__name__}')
+
+
+async def watch(client, user, message_id):
+    for _ in range(WAIT_FOR_JOIN // 3):
+        await asyncio.sleep(3)
+        waiting = await JOINS.rows.find_one({'_id': user.id})
+        if not waiting or waiting['message'] != message_id:
+            return
+        if await joined_channel(client, user):
+            return await after_joining(client, user)
+
+
+async def after_joining(client, user):
+    """Remove the join message and open what the person asked for."""
+    waiting = await JOINS.take(user.id)
+    if not waiting:
+        return
+    from plugins import commands
+    await forget(client, user.id, waiting['message'])
+    await commands.start(client, commands.private_message(client, user, waiting['payload']), joined=ui.name_of(user))

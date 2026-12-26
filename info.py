@@ -27,10 +27,6 @@ BOT_TOKEN = environ['BOT_TOKEN']
 CACHE_TIME = int(environ.get('CACHE_TIME', 300))
 USE_CAPTION_FILTER = is_enabled((environ.get('USE_CAPTION_FILTER', 'True')), True)
 
-PICS = (environ.get('PICS', 'https://envs.sh/oLo.jpg https://envs.sh/oL8.jpg')).split()
-NOR_IMG = environ.get("NOR_IMG", "https://telegra.ph/file/fabe440c7ce3d8e58a660.jpg")
-MELCOW_VID = environ.get("MELCOW_VID", "https://telegra.ph/file/f9e564be87410bfb8b92e.jpg")
-SPELL_IMG = environ.get("SPELL_IMG", "https://telegra.ph/file/33f5189a17148ab003c13.jpg")
 
 # Admins, Channels & Users
 ADMINS = [int(admin) if id_pattern.search(admin) else admin for admin in environ['ADMINS'].split()]
@@ -84,7 +80,7 @@ APP_ADMIN = environ.get('APP_ADMIN', 'Master4_Admin').strip().lstrip('@')  # In 
 
 GRP_LNK = environ.get('GRP_LNK', 'https://t.me/+eh8kfm_AKC5mMTAx')
 CHNL_LNK = environ.get('CHNL_LNK', 'https://t.me/New_MoviesFile')
-MSG_ALRT = environ.get('MSG_ALRT', 'Wʜᴀᴛ Aʀᴇ Yᴏᴜ Lᴏᴏᴋɪɴɢ Aᴛ ?')
+MSG_ALRT = environ.get('MSG_ALRT', '')
 LOG_CHANNEL = int(environ['LOG_CHANNEL'])
 SUPPORT_CHAT = environ.get('SUPPORT_CHAT', 'Master4_Admin')
 P_TTI_SHOW_OFF = is_enabled((environ.get('P_TTI_SHOW_OFF', "True")), False)
@@ -92,7 +88,7 @@ IMDB = is_enabled((environ.get('IMDB', "False")), False)
 AUTO_FFILTER = is_enabled((environ.get('AUTO_FFILTER', "True")), True)
 AUTO_DELETE = is_enabled((environ.get('AUTO_DELETE', "True")), True)
 SINGLE_BUTTON = is_enabled((environ.get('SINGLE_BUTTON', "True")), True)
-CUSTOM_FILE_CAPTION = environ.get("CUSTOM_FILE_CAPTION", f"{script.CAPTION}")
+CUSTOM_FILE_CAPTION = environ.get("CUSTOM_FILE_CAPTION", "")  # Empty: the bot writes the film's name, quality, language and size
 BATCH_FILE_CAPTION = environ.get("BATCH_FILE_CAPTION", CUSTOM_FILE_CAPTION)
 IMDB_TEMPLATE = environ.get("IMDB_TEMPLATE", f"{script.IMDB_TEMPLATE_TXT}")
 LONG_IMDB_DESCRIPTION = is_enabled(environ.get("LONG_IMDB_DESCRIPTION", "False"), False)

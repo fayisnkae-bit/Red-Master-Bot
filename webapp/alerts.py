@@ -7,7 +7,7 @@ import time
 logger = logging.getLogger(__name__)
 CHOICES = ('all', 'ml', 'ta', 'hi', 'te', 'kn', 'en')
 NAMES = {'ml': 'Malayalam', 'ta': 'Tamil', 'hi': 'Hindi', 'te': 'Telugu', 'kn': 'Kannada', 'en': 'English'}
-HEADING = {'en': 'New in the app', 'ml': 'ആപ്പിൽ പുതിയത്', 'hi': 'ऐप में नया', 'kn': 'ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೊಸದು', 'te': 'యాప్‌లో కొత్తవి'}
+HEADING = {'en': 'New films', 'ml': 'ആപ്പിൽ പുതിയത്', 'hi': 'ऐप में नया', 'kn': 'ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೊಸದು', 'te': 'యాప్‌లో కొత్తవి'}
 QUIET, LONGEST, LIST = 300, 3600, 15  # Wait until uploading stops for 5 minutes, but not more than an hour
 
 

@@ -1,0 +1,216 @@
+"""Messages with coloured buttons.
+
+Pyrogram is older than Telegram's coloured buttons, so these messages go through Telegram's HTTP Bot API.
+If that fails, Pyrogram sends the same message with plain buttons.
+"""
+import asyncio
+import html
+import io
+import json
+import logging
+import time
+from pathlib import Path
+from types import SimpleNamespace
+import aiohttp
+from pyrogram.enums import ParseMode
+from pyrogram.errors import MessageNotModified
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, WebAppInfo
+from info import BOT_TOKEN
+
+logger = logging.getLogger(__name__)
+API = 'https://api.telegram.org'
+PICTURES = Path(__file__).resolve().parent.parent / 'pictures'
+BLUE, GREEN = 'primary', 'success'
+_sent = {}  # Picture name -> Telegram's file id, so each picture is uploaded once
+_state = {'session': None, 'off_until': 0}
+
+
+class Refused(Exception):
+    pass
+
+
+def b(text, data=None, url=None, app=None, style=None):
+    """One button: `data` for the bot, `url` for a link, `app` for the film app."""
+    button = {'text': text}
+    if style:
+        button['style'] = style
+    if url:
+        button['url'] = url
+    elif app:
+        button['web_app'] = {'url': app}
+    else:
+        button['callback_data'] = data
+    return button
+
+
+def name_of(user):
+    return html.escape((getattr(user, 'first_name', None) or 'friend')[:64])
+
+
+def mention(user):
+    return f'<a href="tg://user?id={user.id}">{name_of(user)}</a>' if user else 'you'
+
+
+def plain(rows):
+    """The same buttons for Pyrogram, without colours."""
+    rows = [[InlineKeyboardButton(x['text'], callback_data=x.get('callback_data'), url=x.get('url'),
+                                  web_app=WebAppInfo(url=x['web_app']['url']) if 'web_app' in x else None) for x in row]
+            for row in rows or [] if row]
+    return InlineKeyboardMarkup(rows) if rows else None
+
+
+def _keyboard(rows):
+    return json.dumps({'inline_keyboard': [row for row in rows or [] if row]})
+
+
+def _picture(photo):
+    """(name, source). `photo` is a name in pictures/, or (name or None, bytes or a function that makes them)."""
+    if isinstance(photo, tuple):
+        return photo
+    return photo, PICTURES / f'{photo}.jpg'
+
+
+async def _call(method, fields, photo=None):
+    if time.time() < _state['off_until']:
+        raise Refused('off for a minute')
+    if _state['session'] is None or _state['session'].closed:
+        _state['session'] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20, connect=5))
+    form = aiohttp.FormData()
+    for key, value in fields.items():
+        form.add_field(key, value if isinstance(value, str) else json.dumps(value))
+    if photo is not None:
+        form.add_field('photo', photo, filename='photo.jpg', content_type='image/jpeg')
+    # Errors are logged by name only: their text can hold the address, and the address holds the bot's token.
+    try:
+        async with _state['session'].post(f'{API}/bot{BOT_TOKEN}/{method}', data=form) as response:
+            answer = await response.json(content_type=None)
+    except Exception as e:
+        _state['off_until'] = time.time() + 60
+        raise Refused(type(e).__name__) from None
+    if not isinstance(answer, dict) or not answer.get('ok'):
+        raise Refused(str((answer or {}).get('description', 'no answer')) if isinstance(answer, dict) else 'no answer')
+    return answer['result']
+
+
+async def _with_picture(method, fields, photo, media=None):
+    name, source = _picture(photo)
+    known = _sent.get(name) if name else None
+    for file_id in ([known, None] if known else [None]):
+        body = None if file_id else await _bytes(source)
+        value = file_id or 'attach://photo'
+        extra = {'media': {**media, 'type': 'photo', 'media': value}} if media else ({'photo': file_id} if file_id else {})
+        try:
+            result = await _call(method, {**fields, **extra}, body)
+        except Refused as e:
+            if file_id and 'file' in str(e):
+                _sent.pop(name, None)
+                continue
+            raise
+        if name and isinstance(result, dict) and result.get('photo'):
+            _sent[name] = result['photo'][-1]['file_id']
+        return result
+
+
+async def _bytes(source):
+    return source if isinstance(source, bytes) else source.read_bytes() if isinstance(source, Path) else await source()
+
+
+async def _for_pyrogram(photo):
+    name, source = _picture(photo)
+    if name in _sent:
+        return _sent[name]
+    source = io.BytesIO(await _bytes(source))
+    source.name = 'photo.jpg'
+    return source
+
+
+async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
+    """Send a message. The answer has `id` and `chat_id`. Errors such as UserIsBlocked come from Pyrogram."""
+    fields = {'chat_id': str(chat_id), 'parse_mode': 'HTML', 'reply_markup': _keyboard(rows)}
+    if reply_to:
+        fields['reply_parameters'] = {'message_id': reply_to, 'allow_sending_without_reply': True}
+    try:
+        if photo:
+            result = await _with_picture('sendPhoto', {**fields, 'caption': text}, photo)
+        else:
+            result = await _call('sendMessage', {**fields, 'text': text, 'link_preview_options': {'is_disabled': True}})
+        return SimpleNamespace(id=result['message_id'], chat_id=chat_id)
+    except Refused as e:
+        logger.warning(f'Coloured buttons were not sent ({e}). Sending plain ones.')
+    more = {'parse_mode': ParseMode.HTML, 'reply_markup': plain(rows), 'reply_to_message_id': reply_to}
+    if photo:
+        sent = await client.send_photo(chat_id=chat_id, photo=await _for_pyrogram(photo), caption=text, **more)
+    else:
+        sent = await client.send_message(chat_id=chat_id, text=text, disable_web_page_preview=True, **more)
+    return SimpleNamespace(id=sent.id, chat_id=chat_id)
+
+
+async def edit(client, message, text, rows=None, photo=None):
+    """Change a message the bot sent. `photo` replaces its picture; without it, the picture stays."""
+    chat_id = message.chat.id
+    has_picture = bool(getattr(message, 'photo', None))
+    if photo and not has_picture and not getattr(message, 'text', None):
+        return await send(client, chat_id, text, rows, photo)  # Buttons under a film file: the file must stay
+    fields = {'chat_id': str(chat_id), 'message_id': str(message.id), 'reply_markup': _keyboard(rows)}
+    try:
+        if photo:
+            await _with_picture('editMessageMedia', fields, photo, media={'caption': text, 'parse_mode': 'HTML'})
+        elif has_picture:
+            await _call('editMessageCaption', {**fields, 'caption': text, 'parse_mode': 'HTML'})
+        else:
+            await _call('editMessageText', {**fields, 'text': text, 'parse_mode': 'HTML', 'link_preview_options': {'is_disabled': True}})
+        return
+    except Refused as e:
+        if 'not modified' in str(e):
+            return
+        logger.warning(f'Coloured buttons were not changed ({e}). Using plain ones.')
+    try:
+        if photo:
+            await client.edit_message_media(chat_id, message.id, InputMediaPhoto(await _for_pyrogram(photo), caption=text, parse_mode=ParseMode.HTML), reply_markup=plain(rows))
+        elif has_picture:
+            await client.edit_message_caption(chat_id, message.id, text, parse_mode=ParseMode.HTML, reply_markup=plain(rows))
+        else:
+            await client.edit_message_text(chat_id, message.id, text, parse_mode=ParseMode.HTML, disable_web_page_preview=True, reply_markup=plain(rows))
+    except MessageNotModified:
+        pass
+
+
+async def edit_buttons(client, message, rows):
+    try:
+        await _call('editMessageReplyMarkup', {'chat_id': str(message.chat.id), 'message_id': str(message.id), 'reply_markup': _keyboard(rows)})
+    except Refused as e:
+        if 'not modified' in str(e):
+            return
+        try:
+            await client.edit_message_reply_markup(message.chat.id, message.id, reply_markup=plain(rows))
+        except MessageNotModified:
+            pass
+
+
+async def fetch(url, most=6_000_000):
+    """A picture from the internet, or None."""
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as session:
+            async with session.get(url) as response:
+                body = await response.content.read(most) if response.status == 200 else b''
+                return body or None
+    except Exception:
+        return None
+
+
+_later = set()
+
+
+def later(seconds, *steps):
+    """Run steps after a while without holding one of the bot's workers. A step is a function that gives a coroutine."""
+    async def run():
+        await asyncio.sleep(seconds)
+        for step in steps:
+            try:
+                await step()
+            except Exception as e:
+                logger.info(f'A message could not be deleted: {type(e).__name__}')
+    task = asyncio.create_task(run())
+    _later.add(task)
+    task.add_done_callback(_later.discard)
+    return task

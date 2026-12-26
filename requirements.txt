@@ -10,3 +10,4 @@ git+https://github.com/Joelkb/cinemagoer@aca62692b6f0ca7ed9c70871bafd8b558c6ba6e
 datetime
 pytz
 aiohttp
+Pillow

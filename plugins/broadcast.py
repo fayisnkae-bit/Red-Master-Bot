@@ -51,6 +51,8 @@ async def grp_brodcst(bot, message):
     start_time = time.time()
     total_chats = await db.total_chat_count()
     done = 0
+    blocked = 0
+    deleted = 0
     failed =0
 
     success = 0

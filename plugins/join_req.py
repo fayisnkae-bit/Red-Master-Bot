@@ -7,6 +7,7 @@ from pyrogram import Client, filters, enums
 from pyrogram.types import ChatJoinRequest
 from database.join_reqs import JoinReqs
 from info import ADMINS, REQ_CHANNEL
+from plugins.fsub import after_joining
 
 
 db = JoinReqs
@@ -27,6 +28,7 @@ async def join_reqs(client, join_req: ChatJoinRequest):
             username=username,
             date=date
         )
+    await after_joining(client, join_req.from_user)
 
 
 @Client.on_message(filters.command("totalrequests") & filters.private & filters.user(ADMINS))
