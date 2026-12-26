@@ -16,8 +16,9 @@ def bot_link(payload=''):
 
 def home(user):
     listed = temp.APP is not None
-    return 'welcome', (f'<b>Hello {name_of(user)} 👋</b>\nWhat do you want to watch tonight?\n'
-                       '<blockquote>✍️ Write a film name, like <b>Sintel 2010</b></blockquote>'), [
+    return 'welcome', (f"{bold('🎟 YOUR MOVIE TICKET')}\n\n{bold('👤 Guest:')} {name_of(user)}\n{bold('💺 Seat:')} The best one\n"
+                       f"{bold('🕘 Show time:')} Any time you like\n{bold('🍿 Popcorn:')} Bring your own 😄\n\n"
+                       f"<blockquote>{bold('✍️ Write a movie name to start')}\nFor example: Sintel 2010</blockquote>"), [
         [b('📺 Open Movies Website 🍿', app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
         [b('🔔 My alerts', 'al'), b('📁 My saved movies', 'mine#0#')] if listed else [],

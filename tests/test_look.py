@@ -201,7 +201,7 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert 'Hello Boss 👋' in call.text and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts', '📁 My saved movies'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts', '📁 My saved movies'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
         assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
         assert button(call, 'Help')['style'] == button(call, 'Add to group')['style'] == 'danger'
         call = find(await bot.write(ANU, '/start'), 'sendPhoto')[0]
@@ -460,7 +460,7 @@ async def everything():
         bot.api_works = False
         ui._sent.clear()
         call = find(await bot.write(ANU, '/start'), 'plain photo')[0]
-        assert 'Hello' in call.text and call.rows[0][0].text == '🔍 Search'
+        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🔍 Search'
         assert (await bot.write(ANU, 'sintel'))[0].method == 'plain photo' and button(bot.calls[0], '1080p · Tamil').callback_data == 'file#a2'
         bot.api_works = True
 
