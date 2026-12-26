@@ -196,10 +196,11 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert 'Hello Boss 👋' in call.text and words(call) == [['🎬 Show new movies'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
-        assert button(call, 'Show new')['web_app']['url'] == 'https://app.example/app' and button(call, 'Show new')['style'] == 'success' and button(call, 'Search')['style'] == 'primary'
+        assert 'Hello Boss 👋' in call.text and words(call) == [['🌐 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
+        assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'success' and button(call, 'Search')['style'] == 'primary'
+        assert button(call, 'Help')['style'] == button(call, 'Add to group')['style'] == 'danger'
         call = find(await bot.write(ANU, '/start'), 'sendPhoto')[0]
-        assert 'Anu &lt;3' in call.text and not may([call], 'Show new movies') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
+        assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
         assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the film name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text
         assert (await bot.press(ANU, 'find'))[-1].more['reply_markup'].placeholder
 
@@ -306,7 +307,7 @@ async def everything():
         assert 'I can message you when it is added' in find(calls, 'sendPhoto')[0].text
         call = (await bot.write(ANU, 'Film X 2026', GROUP))[0]
         ask, asked = f'{GROUP}-{bot.last.id}', bot.last
-        assert call.method == 'sendPhoto' and isinstance(call.picture, bytes) and 'waiting' not in call.text and words(call) == [['🔔 Tell me when it is added'], ['🔍 Check spelling', 'Close']]
+        assert call.method == 'sendPhoto' and isinstance(call.picture, bytes) and 'waiting' not in call.text and words(call) == [['🔍 Check spelling'], ['🔔 Tell me when it is added'], ['Close']]
         assert 'Film+X+2026' in button(call, 'spelling')['url'] and button(call, 'Tell me')['style'] == 'success' and button(call, 'Close')['style'] == 'danger'
         calls = await bot.press(ANU, f'wait#{ask}', GROUP, reply_to=asked)
         call = find(calls, 'editMessageMedia')[0]

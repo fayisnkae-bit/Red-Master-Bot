@@ -273,8 +273,8 @@ async def missing_view(asked, who, mine):
     if count:
         text += f"\n👥 {count} {'person is' if count == 1 else 'people are'} waiting for this film"
     tell = [b('✓ I will message you', f'wait#{asked.key}') if mine else b('🔔 Tell me when it is added', f'wait#{asked.key}')]
-    return text, [tell if temp.WAITS else [],
-                  [b('🔍 Check spelling', url=f'https://www.google.com/search?q={quote_plus(asked.text + " movie")}'), b('Close', f'shut#{asked.key}')]]
+    return text, [[b('🔍 Check spelling', url=f'https://www.google.com/search?q={quote_plus(asked.text + " movie")}')],
+                  tell if temp.WAITS else [], [b('Close', f'shut#{asked.key}')]]
 
 
 async def missing_photo(asked, mine):

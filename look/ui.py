@@ -34,9 +34,11 @@ class Refused(Exception):
     pass
 
 
-def b(text, data=None, url=None, app=None):
-    """One button: `data` for the bot, `url` for a link, `app` for the film app."""
+def b(text, data=None, url=None, app=None, style=None):
+    """One button: `data` for the bot, `url` for a link, `app` for the film app. Without `style`, its words choose the colour."""
     button = {'text': text}
+    if style:
+        button['style'] = style
     if url:
         button['url'] = url
     elif app:
@@ -65,6 +67,8 @@ def plain(rows):
 def colour(button, place=0):
     """Green for the main action and what is on, red for going back and what is off, blue for the rest."""
     text = button['text']
+    if button.get('style'):
+        return button['style']
     if text.startswith(REDS) or text.strip().lower() in RED_WORDS:
         return RED
     if button.get('callback_data', '').startswith('setgs#'):  # Group settings: the name, then its value
