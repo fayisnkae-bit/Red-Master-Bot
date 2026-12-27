@@ -275,7 +275,9 @@ def test_details_and_auto():
             assert rows['counts'] == {'shown': 0, 'waiting': 1, 'check': 2, 'hidden': 0}
             film = (await w.ask('admin/list', {'state': 'waiting'}, user=1))['films'][0]
             assert len(film['files']) == 2 and film['trailer'] == 'abcdefghijk' and film['rating'] == 7.4
+            assert (await w.ask('trailers'))['films'] == []          # it is not shown yet
             await w.ask('admin/state', {'id': film['id'], 'state': 'shown'}, user=1)
+            assert [f['id'] for f in (await w.ask('trailers'))['films']] == [film['id']]
             page = await w.ask('film', {'id': film['id'], 'lang': 'ml'})
             assert page['story'] == 'കഥ' and page['scenes'] == ['/s.jpg'] and page['cinema'] == '2099-01-15'
             assert (await w.ask('film', {'id': film['id'], 'lang': 'hi'}))['story'] == 'Story'
@@ -346,6 +348,7 @@ def test_puzzle(monkeypatch):
             await w.add('a', 'Film A 2026 720p mkv')
             await w.films.sync()
             assert (await w.ask('puzzle'))['ready'] is False
+            assert (await w.ask('trailers'))['films'] == []          # no trailer yet
             for n in 'BCDEF':
                 await w.add(n, f'Film {n} 2026 720p mkv')
             await w.films.sync()

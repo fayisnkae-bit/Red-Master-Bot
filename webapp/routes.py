@@ -111,6 +111,10 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
             raise Problem('This film is not in the app any more.')
         return films.page(found, str(data.get('lang') or 'en'))
 
+    @ask('trailers')
+    async def trailers(user, data, boss):
+        return {'films': films.trailers()}
+
     @ask('mine')
     async def mine(user, data, boss):
         found = [films.visible(i) for i in reversed(await films.saved(user['id']))]

@@ -328,6 +328,10 @@ class Films:
                 close = bool(found)
         return {'films': [self.card(f) for f in found[:200]], 'close': close, 'genres': genres, 'langs': langs}
 
+    def trailers(self):
+        cards = [self.card(f) for f in self.shown()]
+        return [c for c in cards if c['trailer']][:60]
+
     def visible(self, film_id):
         film = self.films.get(film_id) if isinstance(film_id, str) else None
         return film if film and self.is_shown(film) else None

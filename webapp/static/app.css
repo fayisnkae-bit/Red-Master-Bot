@@ -43,7 +43,7 @@ header { position: absolute; top: calc(12px + var(--top)); left: 20px; right: 14
 .two > * { flex: 1 1 0; min-width: 0; }
 section { padding: 30px 0 0; }
 section > h2 { padding: 0 20px 14px; }
-.row { display: flex; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none; }
+.row { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding: 0 20px; scrollbar-width: none; }
 .poster { text-align: left; flex: none; width: 150px; }
 .art { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: linear-gradient(160deg, #1d2633, #0c1017); }
 .art img { width: 100%; height: 100%; object-fit: cover; }
@@ -70,7 +70,10 @@ section > h2 { padding: 0 20px 14px; }
 #nav { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: calc(16px + var(--bottom)); max-width: 460px; margin: 0 auto; height: 68px; border-radius: 24px; border: 1px solid var(--line); background: #0d1118eb; backdrop-filter: blur(18px); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 #nav:empty { display: none; }
 #nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; line-height: 1.2; font-weight: 600; color: var(--muted); }
+#nav button { min-width: 0; }
 #nav .on { color: #fff; }
+#nav.many { left: 8px; right: 8px; }
+#nav.many button, :is([lang=ml], [lang=kn], [lang=te]) #nav button { font-size: 11.5px; }
 .film { position: relative; min-height: 100%; }
 .cover { position: relative; overflow: hidden; height: min(62vh, 560px); background: linear-gradient(160deg, #1d2633, #0c1017); }
 .cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
@@ -186,3 +189,14 @@ textarea { font: inherit; color: inherit; width: 100%; border: 0; border-radius:
 .tools .pill { min-height: 42px; padding: 4px 11px; white-space: nowrap; }
 .tools .on.round { background: var(--ice); }
 .tools .flag { position: absolute; right: 0; top: calc(100% + 8px); }
+
+/* Trailers page */
+.clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 24px 16px; padding: 0 20px; }
+.clip { min-width: 0; }
+.clip button { display: block; width: 100%; text-align: left; }
+.screen { position: relative; }
+.screen .art { aspect-ratio: 16 / 9; border-radius: 16px; }
+.screen i { position: absolute; inset: 0; margin: auto; width: 60px; height: 60px; border-radius: 50%; background: #06080cb3; border: 1px solid #ffffff4d; display: grid; place-items: center; }
+.about { min-height: 44px; }
+.about .cap { font-size: 17px; }
+.clue.low { height: 300px; }
