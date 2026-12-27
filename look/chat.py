@@ -15,7 +15,7 @@ from utils import get_poster, get_settings, get_shortlink, save_group_settings, 
 from webapp.alerts import CHOICES, MAIN, OTHERS
 from webapp.parse import is_video, parse
 from webapp.reports import reporter
-from . import draw, ui
+from . import draw, fans, ui
 from .files import LANGUAGES, RECENT, Results, caption, clean, film_of, full_name, read, search, under_file, you_said
 from .pages import bot_link, in_group
 from .store import Joins, seat
@@ -330,10 +330,15 @@ async def send_file(client, user_id, file, secure=False, joined=None, said='', p
     rows, text = under_file(file.file_id, films, saved), caption(file.file_name, file.file_size, file.caption, video, joined, said)
     if party and video and text.get('parse_mode'):
         try:
-            return await ui.send_party(user_id, file.file_id, text['caption'], rows, secure)
+            sent = await ui.send_party(user_id, file.file_id, text['caption'], rows, secure)
+            ui.soon(fans.took(user_id, file))
+            return sent
         except ui.Refused as e:
             logger.info(f'The file goes without confetti: {e}')
-    return await client.send_cached_media(chat_id=user_id, file_id=file.file_id, protect_content=secure, reply_markup=ui.plain(rows), **text)
+    sent = await client.send_cached_media(chat_id=user_id, file_id=file.file_id, protect_content=secure, reply_markup=ui.plain(rows), **text)
+    if video:
+        ui.soon(fans.took(user_id, file))
+    return sent
 
 
 # Lists of films in the private chat

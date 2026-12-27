@@ -5,7 +5,7 @@ from pyrogram import Client, filters
 from pyrogram.enums import ChatAction
 from pyrogram.types import ForceReply
 from info import IS_VERIFY
-from look import chat, pages, react, ui, voice
+from look import chat, fans, pages, react, ui, voice
 from look.files import Results, film_of, full_name, read, under_file
 from look.ui import mention
 from utils import is_subscribed, temp
@@ -146,6 +146,11 @@ async def my_list(client, message):
     if temp.APP is not None:
         photo, text, rows = await chat.film_list('mine', message.from_user)
         await ui.send(client, message.chat.id, text, rows, photo)
+
+
+@Client.on_message(filters.command('mycard') & filters.private & filters.incoming)
+async def my_card(client, message):
+    await fans.show(client, message.from_user)
 
 
 @Client.on_callback_query(filters.regex(r'^nl#'))

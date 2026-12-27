@@ -150,3 +150,26 @@ async def with_line(name, line):
 
 async def banner(title, year, body=None):
     return await asyncio.to_thread(_banner, title or '', str(year or ''), body)
+
+
+def _fan(name, seat, level, movies, friends):
+    image = Image.open(PICTURES / 'fan.jpg').convert('RGB')
+    draw = ImageDraw.Draw(image)
+    draw.text((110, 170), 'MASTER 4.0', font=_font(84), fill=PALE, anchor='ls')
+    draw.text((110, 270), 'MOVIE FAN CARD', font=_font(68), fill='white', anchor='ls')
+    draw.text((104, 785), name, font=_fit(name, 300, 1640, 96), fill='white', anchor='ls')
+    for x, number, word in ((110, movies, 'MOVIE'), (500, friends, 'FRIEND')):
+        draw.text((x, 1020), str(number), font=_font(130), fill='white', anchor='ls')
+        draw.text((x, 1130), word + 'S' * (number != 1), font=_font(68), fill=PALE, anchor='ls')
+    middle = 2220
+    draw.text((middle, 250), 'LEVEL', font=_font(84), fill=PALE, anchor='ms')
+    draw.text((middle, 760), str(level), font=_font(440), fill='white', anchor='ms')
+    for n in range(5):
+        x = middle + (n - 2) * 92
+        draw.ellipse((x - 28, 862, x + 28, 918), fill=PALE if n < level else '#3d5f88')
+    draw.text((middle, 1070), f'SEAT {seat}', font=_fit(f'SEAT {seat}', 84, 560), fill=PALE, anchor='ms')
+    return _jpeg(image)
+
+
+async def fan(name, seat, level, movies, friends):
+    return await asyncio.to_thread(_fan, name, seat, level, movies, friends)

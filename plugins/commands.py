@@ -12,7 +12,7 @@ from info import CHANNELS, ADMINS, LOG_CHANNEL, BATCH_FILE_CAPTION, PROTECT_CONT
 from utils import get_settings, get_size, save_group_settings, temp, verify_user, check_token, check_verification, get_token, send_all
 from database.connections_mdb import active_connection
 from plugins.fsub import ForceSub
-from look import chat, pages, ui
+from look import chat, fans, pages, ui
 from look.files import RECENT, Results, caption, links
 from webapp.parse import is_video
 import re
@@ -29,6 +29,7 @@ async def send_batch_file(client, user_id, file, protect):
     else:
         text = caption(file.file_name, file.file_size, file.caption, video=is_video(file.file_name, None, None))
     await client.send_cached_media(chat_id=user_id, file_id=file.file_id, protect_content=protect, reply_markup=ui.plain([links()]), **text)
+    ui.soon(fans.took(user_id, file))
 
 
 def private_message(client, user, payload):
@@ -51,7 +52,8 @@ async def start(client, message, joined=None, said=''):
             await db.add_chat(message.chat.id, message.chat.title)
         return 
     user = message.from_user
-    if not await db.is_user_exist(user.id):
+    new = not await db.is_user_exist(user.id)
+    if new:
         await db.add_user(user.id, user.first_name)
         await client.send_message(LOG_CHANNEL, script.LOG_TEXT_P.format(user.id, user.mention))
     data = message.command[1] if len(message.command) == 2 else ''
@@ -61,6 +63,10 @@ async def start(client, message, joined=None, said=''):
         if joined:
             await message.reply(f"✅ Thank you for joining, {joined}! Now write a film name.", parse_mode=enums.ParseMode.HTML)
             return
+    if data == 'card' or data.startswith('fan_'):
+        if new and data != 'card':
+            await fans.invited(user, data[4:])
+        return await fans.show(client, user, new)
     if data == 'website':
         await ui.send(client, user.id, *pages.website(user, True))
         return

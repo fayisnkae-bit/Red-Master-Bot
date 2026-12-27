@@ -38,8 +38,8 @@ class Refused(Exception):
     pass
 
 
-def b(text, data=None, url=None, app=None, style=None):
-    """One button: `data` for the bot, `url` for a link, `app` for the film app. Without `style`, its words choose the colour."""
+def b(text, data=None, url=None, app=None, style=None, share=None):
+    """One button: `data` for the bot, `url` for a link, `app` for the film app, `share` to write in another chat. Without `style`, its words choose the colour."""
     button = {'text': text}
     if style:
         button['style'] = style
@@ -47,6 +47,8 @@ def b(text, data=None, url=None, app=None, style=None):
         button['url'] = url
     elif app:
         button['web_app'] = {'url': app}
+    elif share:
+        button['switch_inline_query'] = share
     else:
         button['callback_data'] = data
     return button
@@ -62,7 +64,7 @@ def mention(user):
 
 def plain(rows):
     """The same buttons for Pyrogram, without colours."""
-    rows = [[InlineKeyboardButton(x['text'], callback_data=x.get('callback_data'), url=x.get('url'),
+    rows = [[InlineKeyboardButton(x['text'], callback_data=x.get('callback_data'), url=x.get('url'), switch_inline_query=x.get('switch_inline_query'),
                                   web_app=WebAppInfo(url=x['web_app']['url']) if 'web_app' in x else None) for x in row]
             for row in rows or [] if row]
     return InlineKeyboardMarkup(rows) if rows else None
@@ -257,7 +259,7 @@ async def _for_pyrogram(photo):
 
 
 async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
-    """Send a message. The answer has `id` and `chat_id`. Errors such as UserIsBlocked come from Pyrogram."""
+    """Send a message. The answer has `id`, `chat_id` and `photo`, Telegram's id of the picture. Errors such as UserIsBlocked come from Pyrogram."""
     fields = {'chat_id': str(chat_id), 'parse_mode': 'HTML', 'reply_markup': _keyboard(rows)}
     if reply_to:
         fields['reply_parameters'] = {'message_id': reply_to, 'allow_sending_without_reply': True}
@@ -267,7 +269,7 @@ async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
             result = await _with_picture('sendPhoto', {**fields, 'caption': text}, photo)
         else:
             result = await _call('sendMessage', {**fields, 'text': text, 'link_preview_options': {'is_disabled': True}})
-        return SimpleNamespace(id=result['message_id'], chat_id=chat_id)
+        return SimpleNamespace(id=result['message_id'], chat_id=chat_id, photo=result['photo'][-1]['file_id'] if result.get('photo') else None)
     except Refused as e:
         logger.warning(f'Coloured buttons were not sent ({e}). Sending plain ones.')
     more = {'parse_mode': ParseMode.HTML, 'reply_markup': plain(rows), 'reply_to_message_id': reply_to}
@@ -275,7 +277,7 @@ async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
         sent = await client.send_photo(chat_id=chat_id, photo=await _for_pyrogram(photo), caption=text, **more)
     else:
         sent = await client.send_message(chat_id=chat_id, text=text, disable_web_page_preview=True, **more)
-    return SimpleNamespace(id=sent.id, chat_id=chat_id)
+    return SimpleNamespace(id=sent.id, chat_id=chat_id, photo=getattr(getattr(sent, 'photo', None), 'file_id', None))
 
 
 async def send_party(chat_id, file_id, caption, rows, secure=False):

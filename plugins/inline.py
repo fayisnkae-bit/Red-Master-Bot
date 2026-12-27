@@ -6,6 +6,7 @@ from database.ia_filterdb import get_search_results
 from utils import is_subscribed, get_size, temp
 from info import CACHE_TIME, AUTH_USERS, AUTH_CHANNEL, CUSTOM_FILE_CAPTION
 from database.connections_mdb import active_connection
+from look import fans
 
 logger = logging.getLogger(__name__)
 cache_time = 0 if AUTH_USERS or AUTH_CHANNEL else CACHE_TIME
@@ -23,6 +24,8 @@ async def inline_users(query: InlineQuery):
 @Client.on_inline_query()
 async def answer(bot, query):
     """Show search results for given inline query"""
+    if query.query.strip() == fans.SHARE and query.from_user.id not in temp.BANNED_USERS:
+        return await fans.shared(query)
     chat_id = await active_connection(str(query.from_user.id))
     
     if not await inline_users(query):

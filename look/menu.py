@@ -16,6 +16,7 @@ START = ('start', bold("🧐 Check If I'm Alive"))
 SEARCH = ('search', bold('🔍 Search Movies And Series'))
 STATUS = ('status', bold('📊 Total Files And Users'))
 MY_LIST = ('mylist', bold('📁 My Saved Movies'))
+FAN_CARD = ('mycard', bold('🎟 My Fan Card'))
 
 # People see this before they press Start. At most 512 letters, and a bold letter counts as two.
 DESCRIPTION = bold('''📺 Your cinema files are here 🍿
@@ -54,13 +55,13 @@ async def set_up(settings):
     """`settings` is the collection that remembers what was set, so that later changes in BotFather are kept."""
     menu = {'type': 'commands'}  # The Menu button, which opens the list
     everyone = may_use_app(0)
-    await _try('setMyCommands', {'commands': _list(START, *([WEBSITE] if everyone else []), MY_LIST, SEARCH, STATUS), 'scope': {'type': 'all_private_chats'}})
+    await _try('setMyCommands', {'commands': _list(START, *([WEBSITE] if everyone else []), MY_LIST, FAN_CARD, SEARCH, STATUS), 'scope': {'type': 'all_private_chats'}})
     await _try('setMyCommands', {'commands': _list(START, *([WEBSITE] if everyone else []), SEARCH), 'scope': {'type': 'all_group_chats'}})
     await _try('setChatMenuButton', {'menu_button': menu})
     for admin in (x for x in ADMINS if isinstance(x, int)):
         allowed = may_use_app(admin)
         # This does not work for an admin who never started the bot. The others still get theirs.
-        await _try('setMyCommands', {'commands': _list(START, *([WEBSITE] if allowed else []), MY_LIST, SEARCH, STATUS), 'scope': {'type': 'chat', 'chat_id': admin}})
+        await _try('setMyCommands', {'commands': _list(START, *([WEBSITE] if allowed else []), MY_LIST, FAN_CARD, SEARCH, STATUS), 'scope': {'type': 'chat', 'chat_id': admin}})
         await _try('setChatMenuButton', {'chat_id': str(admin), 'menu_button': menu})
 
     picture = PICTURE.read_bytes()

@@ -30,7 +30,7 @@ if '127.0.0.1' in URI:
     from pyrogram.errors import PeerIdInvalid, UrlInvalid, UserNotParticipant
     from pyrogram.handlers import CallbackQueryHandler, MessageHandler
     from plugins import banned, commands, join_req, look as buttons, p_ttishow, pm_filter
-    from look import chat, pages, react, sounds, ui, voice
+    from look import chat, fans, pages, react, sounds, ui, voice
     from look.files import RECENT, caption, clean, label, read, size_text
     from look.store import seat
     from utils import temp
@@ -45,7 +45,7 @@ class Bot:
     """What Pyrogram does in these tests. `calls` holds everything, from here and from the HTTP Bot API."""
     def __init__(self):
         self.calls, self.n, self.members, self.blocked, self.api_works, self.refuse_links = [], 100, {CHANNEL: set()}, set(), True, False
-        self.loop, self.executor = LOOP, None
+        self.loop, self.executor, self.inline = LOOP, None, True
         self.me, self.parse_mode = N(username='Master_Test_bot'), enums.ParseMode.DEFAULT
 
     def note(self, method, **fields):
@@ -58,6 +58,11 @@ class Bot:
     async def api(self, request):
         assert request.match_info['token'] == '1:secret'
         form = await request.post()
+        if request.match_info['method'] == 'getMe':
+            return web.json_response({'ok': True, 'result': {'supports_inline_queries': self.inline}})
+        if request.match_info['method'] == 'answerInlineQuery':
+            self.shared = json.loads(form['results'])
+            return web.json_response({'ok': self.api_works, 'result': True, 'description': 'no'})
         if not self.api_works:
             return web.json_response({'ok': False, 'description': 'Bad Request'}, status=400)
         fields = {k: v for k, v in form.items() if k != 'photo' or isinstance(v, str)}
@@ -712,6 +717,99 @@ def test_party():
     LOOP.run_until_complete(check())
 
 
+def test_fan_card():
+    """A new friend who comes with a shared card raises the level, once. Nothing else does."""
+    async def check():
+        from database.users_chats_db import db as people
+        from plugins import inline
+        bot = Bot()
+        site = web.Application()
+        site.router.add_post('/bot{token}/{method}', bot.api)
+        server = TestServer(site)
+        await server.start_server()
+        old, ui.API = ui.API, str(server.make_url('')).rstrip('/')
+        ui._state.update(session=None, off_until=0, inline=None)
+        await asyncio.sleep(.2)  # What the test before this one still writes
+        for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):
+            await rows.delete_many({})
+        names = {ANU: 'Anu <3', BEN: 'Ben', 44: 'മീര', 45: 'Cara', 46: 'Dev', 47: 'Eli'}
+        bot.user = lambda i, name=None: types.User(id=i, first_name=names[i], is_bot=False, is_self=False, client=bot)
+        draws, real = [], fans.draw.fan
+        async def spy(*a):
+            draws.append(a)
+            return await real(*a)
+        fans.draw.fan = spy
+        class Ask:
+            def __init__(self, who):
+                self.id, self.query, self.from_user, self.plain = 7, fans.SHARE, bot.user(who), None
+            async def answer(self, **fields):
+                self.plain = fields
+        try:
+            await bot.write(ANU, '/start')
+            call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
+            assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0) and 'Level 2 needs 1 more friend' in call.text
+            assert words(call) == [['📤 Share My Card'], ['‹ Back']] and button(call, 'Share')['switch_inline_query'] == fans.SHARE and button(call, 'Share')['style'] == 'success'
+            # Sharing: the picture, and a link that has the seat and not the person's Telegram number
+            await inline.answer(bot, Ask(ANU))
+            result, = bot.shared
+            keys = result['reply_markup']['inline_keyboard']
+            assert result['photo_file_id'] == 'known' and 'Anu &lt;3 is a Movie Fan' in result['caption'] and [k[0]['text'] for k in keys] == ['🎟 Get Your Own Card', '🎬 Join Movie Group']
+            assert keys[0][0]['url'].endswith('?start=fan_4') and str(ANU) not in json.dumps(result)
+            bot.api_works = False
+            await inline.answer(bot, ask := Ask(ANU))
+            assert ask.plain['results'][0].photo_file_id == 'known'
+            bot.api_works = True
+            await inline.answer(bot, ask := Ask(BEN))  # No card yet
+            assert ask.plain['results'] == [] and ask.plain['switch_pm_parameter'] == 'card'
+            # A new friend gets one message, and counts once
+            calls = await bot.write(BEN, '/start fan_4')
+            call, = find(calls, 'sendPhoto')
+            assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Share My Card'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
+            assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
+            call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
+            assert 'Your Movie Fan Card' in call.text
+            call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card, with the news
+            assert 'Ben joined with your card.' in call.text and 'You are now Level 2! 🎉' in call.text and draws[-1][2:] == (2, 0, 1)
+            call, = find(await bot.write(ANU, '/start fan_4'), 'sendPhoto')  # Their own link
+            assert 'joined' not in call.text and draws[-1][4] == 1
+            assert (await fans.fans.find_one({'_id': ANU}))['friends'] == [BEN] and not (await fans.fans.find_one({'_id': BEN})).get('friends')
+            await people.col.delete_many({'id': BEN})  # Away and back again: not new
+            await bot.write(BEN, '/start fan_4')
+            for bad in ('fan_', 'fan_999', 'fan_x', 'fan_²'):
+                await people.col.delete_many({'id': 47})
+                await fans.fans.delete_many({'_id': 47})
+                assert find(await bot.write(47, f'/start {bad}'), 'sendPhoto')
+            await asyncio.gather(*(fans.invited(bot.user(i), '4') for i in (44, 45, 46, 46)))
+            call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
+            assert 'and 2 more friends joined' in call.text and 'You are now Level 5! 🎉' in call.text and draws[-1][2:] == (5, 0, 4)
+            call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
+            assert 'highest level' in call.text and 'joined' not in call.text
+            await bot.write(44, '/mycard')
+            assert draws[-1][0] == 'MOVIE FAN'  # The font does not have these letters
+            # Movies: two files of one film count once
+            for i, name in enumerate(('Sintel 2010 1080p English mkv', 'Sintel 2010 720p Tamil mkv', 'Tears of Steel 2012 720p mkv')):
+                await chat.send_file(bot, ANU, N(file_id=f'f{i}', file_name=name, file_size=5, caption=None, mime_type='video/x-matroska', file_type='document'))
+            await asyncio.sleep(.1)
+            await bot.write(ANU, '/mycard')
+            assert draws[-1][3] == 2
+            # Inline Mode is off: a link is shared
+            ui._state['inline'], bot.inline = None, False
+            call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
+            assert 'start%3Dfan_4' in button(call, 'Share')['url']
+            bot.api_works, ui._state['inline'] = False, True  # Plain buttons work too
+            call, = find(await bot.write(ANU, '/mycard'), 'plain photo')
+            assert button(call, 'Share').switch_inline_query == fans.SHARE
+        finally:
+            fans.draw.fan = real
+            for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):
+                await rows.delete_many({})
+            await ui._state['session'].close()
+            ui.API = old
+            ui._state.update(session=None, off_until=0, inline=None)
+            await server.close()
+    LOOP.run_until_complete(check())
+
+
 def test_colours():
     """Group settings and other messages from Pyrogram get their colours right after they are sent."""
     async def check():
@@ -818,9 +916,9 @@ def test_menu():
             broken.add('setMyProfilePhoto')
             await menu.set_up(shelf)
             lists = {json.dumps(x['scope']): [c['command'] for c in x['commands']] for m, x in calls if m == 'setMyCommands'}
-            assert lists[json.dumps({'type': 'all_private_chats'})] == ['start', 'mylist', 'search', 'status']
+            assert lists[json.dumps({'type': 'all_private_chats'})] == ['start', 'mylist', 'mycard', 'search', 'status']
             assert lists[json.dumps({'type': 'all_group_chats'})] == ['start', 'search']
-            assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['start', 'website', 'mylist', 'search', 'status']
+            assert lists[json.dumps({'type': 'chat', 'chat_id': BOSS})] == ['start', 'website', 'mylist', 'mycard', 'search', 'status']
             buttons = {x.get('chat_id'): x['menu_button']['type'] for m, x in calls if m == 'setChatMenuButton'}
             assert buttons[None] == buttons[str(BOSS)] == 'commands'
             photo = next(x for m, x in calls if m == 'setMyProfilePhoto')

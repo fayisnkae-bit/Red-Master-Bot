@@ -1,0 +1,109 @@
+"""The Movie Fan Card: each person's name, seat, movies and level. New friends who come with a shared card raise the level."""
+import logging
+import unicodedata
+from types import SimpleNamespace
+from urllib.parse import quote
+from pyrogram.types import InlineQueryResultCachedPhoto
+from pymongo import ReturnDocument
+from database.ia_filterdb import db
+from info import APP_URL, GRP_LNK
+from webapp.parse import norm
+from . import draw, ui
+from .files import read
+from .pages import OPEN, bot_link, may_use_app
+from .store import seat
+from .ui import GREEN, RED, b, name_of
+
+logger = logging.getLogger(__name__)
+SHARE = 'My Fan Card'  # What the share button writes after the bot's name in the other chat
+TOP = 5  # The highest level
+fans = db.bot_fans
+
+
+def level(friends):
+    return min(TOP, 1 + friends)
+
+
+def card_name(name):
+    """The name in letters that the card's font has. Other names become MOVIE FAN."""
+    name = ''.join(x for x in unicodedata.normalize('NFKC', name or '') if draw.can_write(x))
+    name = ' '.join(name.split()).upper()
+    return name[:24].strip() if any(x.isalnum() for x in name) else 'MOVIE FAN'
+
+
+async def took(user_id, file):
+    """Remember that this person got this movie. Two files of one movie count once."""
+    found = read('', file.file_name, file.file_size, getattr(file, 'caption', None))
+    if found.clear:
+        await fans.update_one({'_id': user_id}, {'$addToSet': {'movies': f"{norm(found.title)[:40]}{found.year or ''}"}}, upsert=True)
+
+
+async def invited(user, code):
+    """A new person came with someone's card. They count once, for one friend only."""
+    if not (code.isdecimal() and len(code) < 10):
+        return
+    friend = await fans.find_one({'seat': int(code)})
+    if not friend or friend['_id'] == user.id or await fans.find_one({'_id': user.id}):
+        return
+    await fans.update_one({'_id': user.id}, {'$set': {'from': friend['_id']}}, upsert=True)
+    await fans.update_one({'_id': friend['_id'], 'friends': {'$ne': user.id}}, {'$push': {'friends': user.id, 'news': (user.first_name or 'A friend')[:64]}})
+
+
+async def can_share():
+    """Whether the bot may put a card into other chats. The owner turns this on in BotFather, as Inline Mode."""
+    if ui._state.get('inline') is None:
+        try:
+            ui._state['inline'] = bool((await ui._call('getMe', {})).get('supports_inline_queries'))
+            logger.info(f"Fan cards are shared {'as a picture' if ui._state['inline'] else 'as a link, because Inline Mode is off'}")
+        except ui.Refused:
+            return False
+    return ui._state['inline']
+
+
+def words(friends, news):
+    """What is new since the last look at the card, then what comes next."""
+    now, text = level(friends), '<b>🎟 Your Movie Fan Card</b>\n\n'
+    if news:
+        first, more = name_of(SimpleNamespace(first_name=news[0])), len(news) - 1
+        text += f"{first}{f' and {more} more friend' + 's' * (more > 1) if more else ''} joined with your card.\n"
+        if now > level(friends - len(news)):
+            return text + f'You are now Level {now}! 🎉'
+    return text + (f'Level {now + 1} needs 1 more friend.' if now < TOP else 'You have the highest level! 🏆')
+
+
+async def show(client, user, new=False):
+    """Send the card to its owner. `new`: this person just came with a friend's card."""
+    number = await seat(db, 'cards', user.id)
+    fan = await fans.find_one_and_update({'_id': user.id}, {'$set': {'seat': number, 'news': []}}, upsert=True, return_document=ReturnDocument.BEFORE) or {}
+    friends, movies = len(fan.get('friends', [])), len(fan.get('movies', []))
+    picture = await draw.fan(card_name(user.first_name), f'M{number}', level(friends), movies, friends)
+    if await can_share():
+        share = b('📤 Share My Card', share=SHARE, style=GREEN)
+    else:
+        share = b('📤 Share My Card', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🎟 Get your own free Movie Fan Card')}")
+    if new:
+        text = f'<b>Welcome, {name_of(user)}! 🎟</b>\nThis is your card.\n\nNow write a movie name.'
+        rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
+    else:
+        text, rows = words(friends, fan.get('news', [])), [[share], [b('‹ Back', 'start')]]
+    sent = await ui.send(client, user.id, text, rows, (None, picture))
+    if sent.photo:
+        await fans.update_one({'_id': user.id}, {'$set': {'file': sent.photo}})
+
+
+async def shared(query):
+    """The person's card for the chat they chose."""
+    user = query.from_user
+    fan = await fans.find_one({'_id': user.id}) or {}
+    if not fan.get('file'):
+        return await query.answer(results=[], cache_time=0, is_personal=True, switch_pm_text='Open your card in the bot first', switch_pm_parameter='card')
+    text = ui.strong(f'{name_of(user)} is a Movie Fan!\nGet your own free card\nand join our movie group.')
+    rows = [[b('🎟 Get Your Own Card', url=bot_link(f"fan_{fan['seat']}"), style=GREEN)], [b('🎬 Join Movie Group', url=GRP_LNK)]]
+    try:
+        await ui._call('answerInlineQuery', {'inline_query_id': str(query.id), 'cache_time': 0, 'is_personal': True, 'results': [
+            {'type': 'photo', 'id': 'card', 'photo_file_id': fan['file'], 'title': '🎟 My Fan Card', 'caption': text, 'parse_mode': 'HTML',
+             'reply_markup': {'inline_keyboard': [[{**x, 'style': ui.colour(x)} for x in row] for row in rows]}}]})
+    except ui.Refused as e:
+        logger.warning(f'A coloured fan card was not shared ({e}). Sharing a plain one.')
+        await query.answer(results=[InlineQueryResultCachedPhoto(photo_file_id=fan['file'], id='card', caption=text, parse_mode=ui.ParseMode.HTML, reply_markup=ui.plain(rows))],
+                           cache_time=0, is_personal=True)
