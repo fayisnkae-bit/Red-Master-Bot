@@ -748,7 +748,7 @@ def test_fan_card():
             await bot.write(ANU, '/start')
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
             assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0, 'POPCORN THIEF') and 'You are: Popcorn Thief' in call.text and 'Level 2 has a secret name' in call.text and 'Seat Kicker' not in call.text
-            assert words(call) == [['📤 Share My Card'], ['‹ Back']] and button(call, 'Share')['url'].startswith('https://t.me/share/url?') and 'start%3Dfan_4' in button(call, 'Share')['url'] and button(call, 'Share')['style'] == 'success'
+            assert words(call) == [['📤 Invite Your Friends'], ['‹ Back']] and button(call, 'Invite')['url'].startswith('https://t.me/share/url?') and 'start%3Dfan_4' in button(call, 'Invite')['url'] and button(call, 'Invite')['style'] == 'success'
             # Opened again, nothing changed: it is not drawn again. The button on the start page changes the message in its place.
             count = len(draws)
             assert 'YOUR MOVIE FAN CARD' in find(await bot.press(ANU, 'opencard#'), 'editMessageMedia')[0].text  # A closed card from the time when there were closed cards
@@ -770,7 +770,7 @@ def test_fan_card():
             # A new friend gets one message, and counts once
             calls = await bot.write(BEN, '/start fan_4')
             call, = find(calls, 'sendPhoto')
-            assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Share My Card'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
+            assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Invite Your Friends'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
             assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
             call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
             assert 'YOUR MOVIE FAN CARD' in call.text
@@ -800,7 +800,7 @@ def test_fan_card():
             assert draws[-1][3] == 2
             bot.api_works = False  # Plain buttons work too
             call, = find(await bot.write(ANU, '/mycard'), 'plain photo')
-            assert 'start%3Dfan_4' in button(call, 'Share').url
+            assert 'start%3Dfan_4' in button(call, 'Invite').url
         finally:
             fans.draw.fan = real
             for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):

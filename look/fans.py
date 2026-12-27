@@ -65,7 +65,7 @@ def words(friends, news, movies=0):
     if now == TOP:
         return text + 'You are the boss of the cinema. Nobody can tell you to be quiet! 🤫'
     return text + (f'🔒 Level {now + 1} has a secret name.\nBring 1 new friend to open it! 👀\n\n'
-                   '<blockquote>1. Tap Share My Card\n2. Your friend opens the bot with it\n3. You go up one level!</blockquote>')
+                   '<blockquote>1. Tap Invite Your Friends\n2. Your friend opens the bot with your link\n3. You go up one level!</blockquote>')
 
 
 async def show(client, user, new=False, message=None):
@@ -78,9 +78,9 @@ async def show(client, user, new=False, message=None):
     if fan.get('file') and fan.get('look') == look:
         ui._sent[look] = fan['file']  # The card did not change, so it is not drawn and uploaded again
     # Telegram's own list of chats, and then the normal send arrow
-    share = b('📤 Share My Card', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🎟 Get your own free Movie Fan Card')}")
+    share = b('📤 Invite Your Friends', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🎟 Get your own free Movie Fan Card')}")
     if new:
-        text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nShare your card to get a better name! 😄\n\n✍️ Now write a movie name.'
+        text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nInvite a friend to get a better name! 😄\n\n✍️ Now write a movie name.'
         rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
         text, rows = words(friends, fan.get('news', []), movies), [[share], [b('‹ Back', 'start')]]
