@@ -191,7 +191,8 @@ def _form(fields, photo, part='photo'):
     return form
 
 
-async def _call(method, fields, photo=None, part='photo'):
+async def _call(method, fields, photo=None, part='photo', small=False):
+    """`small`: when Telegram does not answer this one, the coloured messages are not paused."""
     if time.time() < _state['off_until']:
         raise Refused('off for a minute')
     if _state['session'] is None or _state['session'].closed:
@@ -209,7 +210,8 @@ async def _call(method, fields, photo=None, part='photo'):
             if not again:
                 raise Refused('ServerDisconnectedError') from None
         except Exception as e:
-            _state['off_until'] = time.time() + 60
+            if not small:
+                _state['off_until'] = time.time() + 60
             raise Refused(type(e).__name__) from None
     if method != 'getMe':
         logger.info(f"{method}{' with a new picture' if photo else ''} took {time.monotonic() - began:.2f} s")

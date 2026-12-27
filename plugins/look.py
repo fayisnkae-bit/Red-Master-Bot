@@ -5,7 +5,7 @@ from pyrogram import Client, filters
 from pyrogram.enums import ChatAction
 from pyrogram.types import ForceReply
 from info import IS_VERIFY
-from look import chat, pages, ui, voice
+from look import chat, pages, react, ui, voice
 from look.files import Results, film_of, full_name, read, under_file
 from look.ui import mention
 from utils import is_subscribed, temp
@@ -65,6 +65,20 @@ async def ask_name(client, chat_id, reply_to=None):
 
 
 # The list behind /
+
+def gets_emoji(_, __, message):
+    """Every message in the bot's own chat. In groups what people write, but not commands and not messages of other bots."""
+    user = message.from_user
+    if message.service or user and (user.is_bot or user.id in temp.BANNED_USERS) or message.chat.id in temp.BANNED_CHATS:
+        return False
+    return chat.private(message.chat) or bool(message.text) and not message.text.startswith('/')
+
+
+# Its own handler group, so the message still gets its normal answer. Nothing waits for the emoji.
+@Client.on_message((filters.private | filters.group) & filters.incoming & filters.create(gets_emoji), group=-1)
+async def emoji(client, message):
+    ui.soon(react.react(message.chat.id, message.id))
+
 
 @Client.on_message(filters.command('search') & filters.incoming)
 async def search(client, message):

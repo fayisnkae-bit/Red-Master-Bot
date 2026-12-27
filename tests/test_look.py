@@ -30,7 +30,7 @@ if '127.0.0.1' in URI:
     from pyrogram.errors import PeerIdInvalid, UrlInvalid, UserNotParticipant
     from pyrogram.handlers import CallbackQueryHandler, MessageHandler
     from plugins import banned, commands, join_req, look as buttons, p_ttishow, pm_filter
-    from look import chat, pages, sounds, ui, voice
+    from look import chat, pages, react, sounds, ui, voice
     from look.files import RECENT, caption, clean, label, read, size_text
     from look.store import seat
     from utils import temp
@@ -134,8 +134,8 @@ class Bot:
         self.calls.clear()
         for module in (banned, commands, join_req, buttons, p_ttishow, pm_filter):
             for thing in list(vars(module).values()):
-                for handler, _ in getattr(thing, 'handlers', []) if inspect.isfunction(thing) else []:
-                    if isinstance(handler, kind) and await handler.check(self, update):
+                for handler, group in getattr(thing, 'handlers', []) if inspect.isfunction(thing) else []:
+                    if group == 0 and isinstance(handler, kind) and await handler.check(self, update):
                         await handler.callback(self, update)
                         await asyncio.sleep(.01)  # Answers to buttons are not waited for
                         return list(self.calls)
@@ -591,6 +591,66 @@ def add(films, title, year):
     film = films.blank(title=title, year=year, keys=[title], state='shown', files=[{'id': title, 'q': '720p', 'langs': ['hi'], 'size': 5, 'name': f'{title} {year} 720p Hindi mkv'}])
     films.films[film['_id']] = film
     return film
+
+
+def test_emoji():
+    """Each message gets one happy emoji, in the background, and trouble with it never touches the answers."""
+    async def check():
+        bot, seen, reply = Bot(), [], {'ok': True, 'result': True}
+        handler, group = buttons.emoji.handlers[0]
+        assert group != 0  # Otherwise the message would get no answer
+        def written(text='Sintel', chat_id=GROUP, **more):
+            made = {'chat': bot.place(chat_id), 'from_user': bot.user(BEN), 'outgoing': False, 'text': types.messages_and_media.message.Str(text) if text else None, **more}
+            return types.Message(id=7, client=bot, **made)
+        async def gets(*a, **more):
+            return bool(await handler.check(bot, written(*a, **more)))
+        assert await gets() and await gets(chat_id=BEN) and await gets('/start', BEN) and await gets(None, BEN, voice=N())
+        assert not await gets('/settings') and not await gets(None, voice=N()) and not await gets(None, service=enums.MessageServiceType.NEW_CHAT_MEMBERS)
+        robot = bot.user(BEN)
+        robot.is_bot = True
+        assert not await gets(from_user=robot) and await gets(from_user=None) and not await gets(outgoing=True)
+        temp.BANNED_USERS.append(BEN)
+        assert not await gets()
+        temp.BANNED_USERS.remove(BEN)
+
+        async def api(request):
+            seen.append((request.match_info['method'], dict(await request.post())))
+            return web.json_response(reply)
+        site = web.Application()
+        site.router.add_post('/bot{token}/{method}', api)
+        server = TestServer(site)
+        await server.start_server()
+        old, ui.API = ui.API, str(server.make_url('')).rstrip('/')
+        ui._state.update(session=None, off_until=0)
+        try:
+            await handler.callback(bot, written())
+            await asyncio.sleep(.2)
+            method, fields = seen[0]
+            assert method == 'setMessageReaction' and fields['chat_id'] == str(GROUP) and fields['message_id'] == '7' and fields['is_big'] == 'true'
+            for _ in range(40):
+                await react.react(GROUP, 8)
+            sent = [json.loads(f['reaction']) for _, f in seen]
+            assert all(len(x) == 1 and x[0]['type'] == 'emoji' and x[0]['emoji'] in react.EMOJIS for x in sent)
+            assert all(a != b for a, b in zip(sent, sent[1:]))
+            # Too many at once: only the emojis wait
+            reply.update(ok=False, description='Too Many Requests: retry after 30')
+            await react.react(GROUP, 9)
+            count = len(seen)
+            await react.react(GROUP, 10)
+            assert len(seen) == count and ui._state['off_until'] == 0
+            react._wait['until'] = 0
+            reply.update(description='Bad Request: REACTION_INVALID')
+            await react.react(GROUP, 11)
+            assert react._wait['until'] == 0
+            ui.API = 'http://127.0.0.1:1'  # Telegram cannot be reached
+            await react.react(GROUP, 12)
+            assert ui._state['off_until'] == 0
+        finally:
+            await ui._state['session'].close()
+            ui.API = old
+            ui._state.update(session=None, off_until=0)
+            await server.close()
+    LOOP.run_until_complete(check())
 
 
 def test_colours():
