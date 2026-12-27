@@ -31,10 +31,14 @@ def home(user):
 
 
 async def button_below(user):
-    """The website's button under the typing box. It writes its words, and the answer opens the app: Telegram does not tell
-    the app who someone is when it is opened from there directly."""
-    if may_use_app(user.id):
-        await send_keys(user.id, f"{bold('👋 Hello')} {name_of(user)}!\nTap the button under the typing box to open the website. 👇", BELOW)
+    """The website's button under the typing box. Telegram adds it only together with a message, and takes it away when that
+    message is deleted, so each person gets one small message, once. The button writes its words, and the answer opens the app:
+    Telegram does not tell the app who someone is when it is opened from there directly."""
+    if not may_use_app(user.id):
+        return
+    people = temp.APP.users
+    if not (await people.find_one({'_id': user.id}) or {}).get('button') and await send_keys(user.id, '🍿', BELOW):
+        await people.update_one({'_id': user.id}, {'$set': {'button': True}}, upsert=True)
 
 
 def website(user, private):

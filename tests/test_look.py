@@ -209,7 +209,7 @@ async def everything():
         assert button(call, 'Help')['style'] == button(call, 'Add to group')['style'] == 'danger'
         # The website's button under the typing box, only for people who may use the website
         keys = find(bot.calls, 'keys')[0]
-        assert keys.rows == [[{'text': '📺 Open Movie Website 🍿', 'style': 'success'}]] and keys.markup['is_persistent'] and 'Hello Boss' in keys.text
+        assert keys.rows == [[{'text': '📺 Open Movie Website 🍿', 'style': 'success'}]] and keys.markup['is_persistent'] and '🍿' in keys.text and not find(await bot.write(BOSS, '/start'), 'keys')  # Only once
         assert len(await bot.write(BOSS, keys.rows[0][0]['text'])) == 1 and button(bot.calls[0], 'Open Movies')['web_app']
         assert not find(await bot.write(BOSS, '/start help'), 'keys') and not find(await bot.write(ANU, '/start hi'), 'keys')
         call = find(await bot.write(ANU, '/start'), 'sendPhoto')[0]

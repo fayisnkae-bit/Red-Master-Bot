@@ -277,12 +277,15 @@ async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
 
 
 async def send_keys(chat_id, text, words, style=GREEN, hint='Write a movie name'):
-    """Send a message that puts one button under the box where people type. Tapping it writes `words` in the chat."""
+    """Send a message that puts one button under the box where people type. Tapping it writes `words` in the chat.
+    Returns whether it was sent."""
     try:
-        await _call('sendMessage', {'chat_id': str(chat_id), 'parse_mode': 'HTML', 'text': strong(text), 'reply_markup': {
+        await _call('sendMessage', {'chat_id': str(chat_id), 'text': text, 'reply_markup': {
             'keyboard': [[{'text': words, 'style': style}]], 'resize_keyboard': True, 'is_persistent': True, 'input_field_placeholder': hint}})
+        return True
     except Refused as e:
         logger.warning(f'The button under the typing box was not sent: {e}')
+        return False
 
 
 async def edit(client, message, text, rows=None, photo=None):
