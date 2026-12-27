@@ -19,6 +19,7 @@ SHARE = 'My Mysterious Card'  # What the share button writes after the bot's nam
 SHARES = SHARE, 'My Fan Card'  # Older cards write the older name
 NAMES = (('Popcorn Thief', '🍿'), ('Seat Kicker', '🦵'), ('Loud Laugher', '😂'), ('Movie Star', '😎'), ('Cinema Boss', '👑'))  # One for each level
 TOP = len(NAMES)
+TITLE = '<b>🕵️ YOUR MYSTERIOUS CARD</b>\n\n'
 fans = db.bot_fans
 
 
@@ -62,17 +63,18 @@ async def can_share():
     return ui._state['inline']
 
 
+def joined(news):
+    first, more = name_of(SimpleNamespace(first_name=news[0])), len(news) - 1
+    return f"🎉 {first}{f' and {more} more friend' + 's' * (more > 1) if more else ''} joined with your card!\n"
+
+
 def words(friends, news, movies=0):
     """Who the person is, what is new since the last look at the card, and what comes next."""
     now = level(friends)
     name, sign = NAMES[now - 1]
-    text = '<b>🔮 YOUR MYSTERIOUS CARD</b>\n\n'
+    text = TITLE
     if news:
-        first, more = name_of(SimpleNamespace(first_name=news[0])), len(news) - 1
-        text += f"🎉 {first}{f' and {more} more friend' + 's' * (more > 1) if more else ''} joined with your card!\n"
-        if now > level(friends - len(news)):
-            text += '🔓 Secret name opened!\n'
-        text += '\n'
+        text += joined(news) + ('🔓 Secret name opened!\n' if now > level(friends - len(news)) else '') + '\n'
     text += f'{sign} You are: {name}\n⭐ Level: {now} of {TOP}\n🎬 Movies: {movies}\n👥 Friends: {friends}\n\n'
     if now == TOP:
         return text + 'You are the boss of the cinema. Nobody can tell you to be quiet! 🤫'
@@ -81,10 +83,54 @@ def words(friends, news, movies=0):
 
 
 async def show(client, user, new=False, message=None):
-    """Send the card to its owner, or put it in place of `message`. `new`: this person just came with a friend's card."""
+    """The card, in place of `message` or as a new message. The first time, and when there is a new name, it is closed.
+    `new`: this person just came with a friend's card."""
     number = await seat(db, 'cards', user.id)
-    fan = await fans.find_one_and_update({'_id': user.id}, {'$set': {'seat': number, 'news': []}}, upsert=True, return_document=ReturnDocument.BEFORE) or {}
-    friends, movies = len(fan.get('friends', [])), len(fan.get('movies', []))
+    fan = await fans.find_one_and_update({'_id': user.id}, {'$set': {'seat': number}}, upsert=True, return_document=ReturnDocument.AFTER)
+    friends, news = len(fan.get('friends', [])), fan.get('news', [])
+    if fan.get('seen', 0) >= level(friends):
+        return await _open(client, user, fan, message)
+    if not fan.get('seen'):
+        # The same picture for everyone, so it comes at once
+        picture = 'card-closed', lambda: draw.fan('WHO ARE YOU?', '?', '?', '?', '?', 'TAP TO OPEN')
+        text = (f'<b>Welcome, {name_of(user)}! 👋</b>\n\n' if new else '') + TITLE + (
+            'Shh… 🤫 Your card is closed.\nInside is your secret movie name.\n\nSome names are cool.\nSome names are… not so cool 😂\n\nAre you ready?')
+        button = '🎁 Open My Card'
+    else:
+        card = card_name(user.first_name), f'M{number}', '?', len(fan.get('movies', [])), friends, 'NEW SECRET NAME'
+        picture = None, lambda: draw.fan(*card)
+        text = TITLE + (joined(news) if news else '') + '🔓 You have a new secret name.\n\nDo you want to see it? 👀'
+        button = '🎁 Open My New Name'
+    rows = [[b(button, 'opencard#new' if new else 'opencard#', style=GREEN)], [b('‹ Back', 'start')]]
+    if message:
+        await ui.edit(client, message, text, rows, picture)
+    else:
+        await ui.send(client, user.id, text, rows, picture)
+
+
+opening = set()
+
+
+async def open_closed(client, user, message, new=False):
+    """The surprise: the open card comes with confetti, and the closed one goes away."""
+    if user.id in opening:  # Tapped twice
+        return
+    opening.add(user.id)
+    try:
+        fan = await fans.find_one({'_id': user.id}) or {}
+        if not fan.get('seat') or fan.get('seen', 0) >= level(len(fan.get('friends', []))):  # An older closed card
+            return await show(client, user, message=message)
+        await _open(client, user, fan, new=new, party=True)
+        try:
+            await client.delete_messages(message.chat.id, message.id)
+        except Exception as e:
+            logger.info(f'A closed card stays: {type(e).__name__}')
+    finally:
+        opening.discard(user.id)
+
+
+async def _open(client, user, fan, message=None, new=False, party=False):
+    number, friends, movies, news = fan['seat'], len(fan.get('friends', [])), len(fan.get('movies', [])), fan.get('news', [])
     card = card_name(user.first_name), f'M{number}', level(friends), movies, friends, NAMES[level(friends) - 1][0].upper()
     look = f"~{user.id}:{card}:{(ui._state['store'] or (0, 0))[1]}"
     if fan.get('file') and fan.get('look') == look:
@@ -92,19 +138,20 @@ async def show(client, user, new=False, message=None):
     if await can_share():
         share = b('📤 Share My Card', share=SHARE, style=GREEN)
     else:
-        share = b('📤 Share My Card', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🔮 Get your own free Mysterious Card')}")
+        share = b('📤 Share My Card', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🕵️ Get your own free Mysterious Card')}")
     if new:
-        text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nShare your card to get a better name! 😄\n\n✍️ Now write a movie name.'
+        text = (f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\n'
+                'Share your card to get a better name! 😄\n\n✍️ Now write a movie name.')
         rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
-        text, rows = words(friends, fan.get('news', []), movies), [[share], [b('‹ Back', 'start')]]
+        text, rows = words(friends, news, movies), [[share], [b('‹ Back', 'start')]]
     picture = look, lambda: draw.fan(*card)
     try:
-        file = await ui.edit(client, message, text, rows, picture) if message else (await ui.send(client, user.id, text, rows, picture)).photo
+        file = await ui.edit(client, message, text, rows, picture) if message else (await ui.send(client, user.id, text, rows, picture, party=party)).photo
     finally:
         ui._sent.pop(look, None)
-    if file:
-        await fans.update_one({'_id': user.id}, {'$set': {'file': file, 'look': look}})
+    # Friends who joined in the meantime stay in the news
+    await fans.update_one({'_id': user.id}, {'$set': {'seen': level(friends), **({'file': file, 'look': look} if file else {})}, '$pull': {'news': {'$in': news}}})
 
 
 async def shared(query):
@@ -113,12 +160,12 @@ async def shared(query):
     fan = await fans.find_one({'_id': user.id}) or {}
     if not fan.get('file'):
         return await query.answer(results=[], cache_time=0, is_personal=True, switch_pm_text='Open your card in the bot first', switch_pm_parameter='card')
-    name, sign = NAMES[level(len(fan.get('friends', []))) - 1]
+    name, sign = NAMES[(fan.get('seen') or 1) - 1]  # Not a name that they did not open yet
     text = ui.strong(f'{sign} {name_of(user)} is a {name}!\nWhat are you? Tap and see 👀\n\nGet your free card and join our movie group.')
     rows = [[b('🎟 Get Your Own Card', url=bot_link(f"fan_{fan['seat']}"), style=GREEN)], [b('🎬 Join Movie Group', url=GRP_LNK)]]
     try:
         await ui._call('answerInlineQuery', {'inline_query_id': str(query.id), 'cache_time': 0, 'is_personal': True, 'results': [
-            {'type': 'photo', 'id': 'card', 'photo_file_id': fan['file'], 'title': '🔮 My Mysterious Card', 'caption': text, 'parse_mode': 'HTML',
+            {'type': 'photo', 'id': 'card', 'photo_file_id': fan['file'], 'title': '🕵️ My Mysterious Card', 'caption': text, 'parse_mode': 'HTML',
              'reply_markup': {'inline_keyboard': [[{**x, 'style': ui.colour(x)} for x in row] for row in rows]}}]})
     except ui.Refused as e:
         logger.warning(f'A coloured fan card was not shared ({e}). Sharing a plain one.')
