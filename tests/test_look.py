@@ -11,7 +11,6 @@ import time
 import unicodedata
 from datetime import datetime
 from types import SimpleNamespace as N
-from urllib.parse import parse_qs, urlparse
 import pytest
 
 URI = os.environ.get('MONGO_TEST_URI', '')
@@ -298,8 +297,8 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🕵️ Take Your Mysterious Card 🎁'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
-        assert button(call, 'Mysterious')['style'] == button(call, 'Search')['style'] == 'primary'
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🎟 My Fan Card'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
+        assert button(call, 'Fan Card')['style'] == button(call, 'Search')['style'] == 'primary'
         site_call = find(await bot.write(BOSS, '/website'), 'sendMessage')[0]  # The website is in the menu
         assert button(site_call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(site_call, 'Open Movie')['style'] == 'danger'
         assert button(call, 'Help')['style'] == button(call, 'Add To Group')['style'] == 'danger'
@@ -569,7 +568,7 @@ async def everything():
         bot.api_works = False
         ui._sent.clear()
         call = find(await bot.write(ANU, '/start'), 'plain photo')[0]
-        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🕵️ Take Your Mysterious Card 🎁' and call.rows[1][0].text == '🔍 Search Movies'
+        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🎟 My Fan Card' and call.rows[1][0].text == '🔍 Search Movies'
         assert (await bot.write(ANU, 'sintel'))[0].method == 'plain photo' and button(bot.calls[0], '1080p · Tamil').callback_data == 'file#a2'
         bot.api_works = True
 
@@ -748,22 +747,19 @@ def test_fan_card():
         try:
             await bot.write(ANU, '/start')
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
-            assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0, 'POPCORN THIEF') and 'You are: Popcorn Thief' in call.text and 'Level 2 has a secret name' in call.text and 'Seat Kicker' not in call.text
-            assert words(call) == [['📤 Invite Your Friends'], ['‹ Back']] and button(call, 'Invite')['style'] == 'success'
-            link = parse_qs(urlparse(button(call, 'Invite')['url']).query)  # Telegram's own window, with the seat and not the person's Telegram number
-            assert button(call, 'Invite')['url'].startswith('https://t.me/share/url?') and link['url'] == ['https://t.me/Master_Test_bot?start=fan_4'] and 'I am a Popcorn Thief' in link['text'][0] and fans.GRP_LNK in link['text'][0]
-            call, = find(await bot.press(ANU, 'opencard#'), 'editMessageMedia')  # A closed card from the time when there were closed cards
-            assert 'You are: Popcorn Thief' in call.text
+            assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0) and 'Level 2 needs 1 more friend' in call.text
+            assert words(call) == [['📤 Share My Card'], ['‹ Back']] and button(call, 'Share')['url'].startswith('https://t.me/share/url?') and 'start%3Dfan_4' in button(call, 'Share')['url'] and button(call, 'Share')['style'] == 'success'
             # Opened again, nothing changed: it is not drawn again. The button on the start page changes the message in its place.
             count = len(draws)
+            assert 'Your Movie Fan Card' in find(await bot.press(ANU, 'opencard#'), 'editMessageMedia')[0].text  # A closed card from the time when there were closed cards
             assert find(await bot.write(ANU, '/mycard'), 'sendPhoto')[0].picture == 'known' and len(draws) == count
             call, = find(await bot.press(ANU, 'card'), 'editMessageMedia')
             assert call.picture == 'known' and len(draws) == count and words(call)[1] == ['‹ Back'] and not any(x.startswith('~') for x in ui._sent)
-            # The share button of older cards: the picture, and a link that has the seat and not the person's Telegram number
+            # Sharing: the picture, and a link that has the seat and not the person's Telegram number
             await inline.answer(bot, Ask(ANU))
             result, = bot.shared
             keys = result['reply_markup']['inline_keyboard']
-            assert result['photo_file_id'] == 'known' and 'Anu &lt;3 is a Popcorn Thief!' in result['caption'] and [k[0]['text'] for k in keys] == ['🎟 Get Your Own Card', '🎬 Join Movie Group']
+            assert result['photo_file_id'] == 'known' and 'Anu &lt;3 is a Movie Fan' in result['caption'] and [k[0]['text'] for k in keys] == ['🎟 Get Your Own Card', '🎬 Join Movie Group']
             assert keys[0][0]['url'].endswith('?start=fan_4') and str(ANU) not in json.dumps(result)
             bot.api_works = False
             await inline.answer(bot, ask := Ask(ANU))
@@ -774,12 +770,12 @@ def test_fan_card():
             # A new friend gets one message, and counts once
             calls = await bot.write(BEN, '/start fan_4')
             call, = find(calls, 'sendPhoto')
-            assert 'Welcome, Ben!' in call.text and 'Invite a friend' in call.text and words(call)[:2] == [['📤 Invite Your Friends'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
+            assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Share My Card'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
             assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
             call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
-            assert 'YOUR MYSTERIOUS CARD' in call.text
+            assert 'Your Movie Fan Card' in call.text
             call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card, with the news
-            assert 'Ben joined with your card!' in call.text and 'You are: Seat Kicker' in call.text and 'Secret name opened' in call.text and draws[-1][2:5] == (2, 0, 1)
+            assert 'Ben joined with your card.' in call.text and 'You are now Level 2! 🎉' in call.text and draws[-1][2:] == (2, 0, 1)
             call, = find(await bot.write(ANU, '/start fan_4'), 'sendPhoto')  # Their own link
             assert 'joined' not in call.text and draws[-1][4] == 1
             assert (await fans.fans.find_one({'_id': ANU}))['friends'] == [BEN] and not (await fans.fans.find_one({'_id': BEN})).get('friends')
@@ -791,9 +787,9 @@ def test_fan_card():
                 assert find(await bot.write(47, f'/start {bad}'), 'sendPhoto')
             await asyncio.gather(*(fans.invited(bot.user(i), '4') for i in (44, 45, 46, 46)))
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
-            assert 'and 2 more friends joined' in call.text and 'You are: Cinema Boss' in call.text and 'secret name.' not in call.text and draws[-1][2:5] == (5, 0, 4)
+            assert 'and 2 more friends joined' in call.text and 'You are now Level 5! 🎉' in call.text and draws[-1][2:] == (5, 0, 4)
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
-            assert 'boss of the cinema' in call.text and 'joined' not in call.text
+            assert 'highest level' in call.text and 'joined' not in call.text
             await bot.write(44, '/mycard')
             assert draws[-1][0] == 'MOVIE FAN'  # The font does not have these letters
             # Movies: two files of one film count once
@@ -804,7 +800,7 @@ def test_fan_card():
             assert draws[-1][3] == 2
             bot.api_works = False  # Plain buttons work too
             call, = find(await bot.write(ANU, '/mycard'), 'plain photo')
-            assert 'start%3Dfan_4' in button(call, 'Invite').url
+            assert 'start%3Dfan_4' in button(call, 'Share').url
         finally:
             fans.draw.fan = real
             for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):

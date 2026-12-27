@@ -15,9 +15,8 @@ from .store import seat
 from .ui import GREEN, RED, b, name_of
 
 logger = logging.getLogger(__name__)
-SHARES = 'My Mysterious Card', 'My Fan Card'  # What the share button of older cards writes in the other chat
-NAMES = (('Popcorn Thief', '🍿'), ('Seat Kicker', '🦵'), ('Loud Laugher', '😂'), ('Movie Star', '😎'), ('Cinema Boss', '👑'))  # One for each level
-TOP = len(NAMES)
+SHARES = 'My Mysterious Card', 'My Fan Card'  # What the share button of some cards in people's chats writes in the other chat
+TOP = 5  # The highest level
 fans = db.bot_fans
 
 
@@ -50,30 +49,15 @@ async def invited(user, code):
     await fans.update_one({'_id': friend['_id'], 'friends': {'$ne': user.id}}, {'$push': {'friends': user.id, 'news': (user.first_name or 'A friend')[:64]}})
 
 
-def invite(number, friends):
-    """The button that opens Telegram's own list of chats. The link and these words are then sent like any message."""
-    name, sign = NAMES[level(friends) - 1]
-    words = (f'🕵️ I opened my Mysterious Card. I am a {name}! {sign}\nWhat are you? Tap the link and open your card 👀\n\n'
-             f'🎬 Join our movie group too: {GRP_LNK}')
-    return b('📤 Invite Your Friends', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote(words)}")
-
-
-def words(friends, news, movies=0):
-    """Who the person is, what is new since the last look at the card, and what comes next."""
-    now = level(friends)
-    name, sign = NAMES[now - 1]
-    text = '<b>🔮 YOUR MYSTERIOUS CARD</b>\n\n'
+def words(friends, news):
+    """What is new since the last look at the card, then what comes next."""
+    now, text = level(friends), '<b>🎟 Your Movie Fan Card</b>\n\n'
     if news:
         first, more = name_of(SimpleNamespace(first_name=news[0])), len(news) - 1
-        text += f"🎉 {first}{f' and {more} more friend' + 's' * (more > 1) if more else ''} joined with your card!\n"
+        text += f"{first}{f' and {more} more friend' + 's' * (more > 1) if more else ''} joined with your card.\n"
         if now > level(friends - len(news)):
-            text += '🔓 Secret name opened!\n'
-        text += '\n'
-    text += f'{sign} You are: {name}\n⭐ Level: {now} of {TOP}\n🎬 Movies: {movies}\n👥 Friends: {friends}\n\n'
-    if now == TOP:
-        return text + 'You are the boss of the cinema. Nobody can tell you to be quiet! 🤫'
-    return text + (f'🔒 Level {now + 1} has a secret name.\nBring 1 new friend to open it! 👀\n\n'
-                   '<blockquote>1. Tap Invite Your Friends\n2. Choose a friend and send it\n3. Your friend opens the link, and you go up one level!</blockquote>')
+            return text + f'You are now Level {now}! 🎉'
+    return text + (f'Level {now + 1} needs 1 more friend.' if now < TOP else 'You have the highest level! 🏆')
 
 
 async def show(client, user, new=False, message=None):
@@ -81,17 +65,17 @@ async def show(client, user, new=False, message=None):
     number = await seat(db, 'cards', user.id)
     fan = await fans.find_one_and_update({'_id': user.id}, {'$set': {'seat': number, 'news': []}}, upsert=True, return_document=ReturnDocument.BEFORE) or {}
     friends, movies = len(fan.get('friends', [])), len(fan.get('movies', []))
-    card = card_name(user.first_name), f'M{number}', level(friends), movies, friends, NAMES[level(friends) - 1][0].upper()
+    card = card_name(user.first_name), f'M{number}', level(friends), movies, friends
     look = f"~{user.id}:{card}:{(ui._state['store'] or (0, 0))[1]}"
     if fan.get('file') and fan.get('look') == look:
         ui._sent[look] = fan['file']  # The card did not change, so it is not drawn and uploaded again
-    share = invite(number, friends)
+    # Telegram's own list of chats, and then the normal send arrow
+    share = b('📤 Share My Card', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🎟 Get your own free Movie Fan Card')}")
     if new:
-        text = (f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\n'
-                'Invite a friend to get a better name! 😄\n\n✍️ Now write a movie name.')
+        text = f'<b>Welcome, {name_of(user)}! 🎟</b>\nThis is your card.\n\nNow write a movie name.'
         rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
-        text, rows = words(friends, fan.get('news', []), movies), [[share], [b('‹ Back', 'start')]]
+        text, rows = words(friends, fan.get('news', [])), [[share], [b('‹ Back', 'start')]]
     picture = look, lambda: draw.fan(*card)
     try:
         file = await ui.edit(client, message, text, rows, picture) if message else (await ui.send(client, user.id, text, rows, picture)).photo
@@ -102,17 +86,16 @@ async def show(client, user, new=False, message=None):
 
 
 async def shared(query):
-    """The picture of the person's card, for the share button of older cards."""
+    """The picture of the person's card, for those cards."""
     user = query.from_user
     fan = await fans.find_one({'_id': user.id}) or {}
     if not fan.get('file'):
         return await query.answer(results=[], cache_time=0, is_personal=True, switch_pm_text='Open your card in the bot first', switch_pm_parameter='card')
-    name, sign = NAMES[level(len(fan.get('friends', []))) - 1]
-    text = ui.strong(f'{sign} {name_of(user)} is a {name}!\nWhat are you? Tap and see 👀\n\nGet your free card and join our movie group.')
+    text = ui.strong(f'{name_of(user)} is a Movie Fan!\nGet your own free card\nand join our movie group.')
     rows = [[b('🎟 Get Your Own Card', url=bot_link(f"fan_{fan['seat']}"), style=GREEN)], [b('🎬 Join Movie Group', url=GRP_LNK)]]
     try:
         await ui._call('answerInlineQuery', {'inline_query_id': str(query.id), 'cache_time': 0, 'is_personal': True, 'results': [
-            {'type': 'photo', 'id': 'card', 'photo_file_id': fan['file'], 'title': '🔮 My Mysterious Card', 'caption': text, 'parse_mode': 'HTML',
+            {'type': 'photo', 'id': 'card', 'photo_file_id': fan['file'], 'title': '🎟 My Fan Card', 'caption': text, 'parse_mode': 'HTML',
              'reply_markup': {'inline_keyboard': [[{**x, 'style': ui.colour(x)} for x in row] for row in rows]}}]})
     except ui.Refused as e:
         logger.warning(f'A coloured fan card was not shared ({e}). Sharing a plain one.')
