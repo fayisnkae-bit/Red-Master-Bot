@@ -522,9 +522,14 @@ async def everything():
 
         # Alerts
         call = find(await bot.press(ANU, 'al'), 'editMessageMedia')[0]
-        assert words(call)[:3] == [['All New Movies'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and ['🌍 Other Languages'] in words(call) and may([call], '✕ Filmy Xy 3')
+        assert words(call)[:3] == [['All New Movies'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and ['Other Languages ▾'] in words(call) and may([call], '✕ Filmy Xy 3')
         assert button(find(await bot.press(ANU, 'al#ta'), 'editMessageMedia')[0], '✅ Tamil')['style'] == 'success'
-        assert button(find(await bot.press(ANU, 'al#other'), 'editMessageMedia')[0], '✅ 🌍 Other Languages')['style'] == 'success'
+        others = find(await bot.press(ANU, 'al#more'), 'editMessageMedia')[0]
+        assert words(others)[:2] == [['All Other Languages'], ['Korean', 'Chinese']] and words(others)[-1] == ['‹ Back']
+        assert button(find(await bot.press(ANU, 'al#ko'), 'editMessageMedia')[0], '✅ Korean')['style'] == 'success'
+        assert button(find(await bot.press(ANU, 'al'), 'editMessageMedia')[0], '✅ Other Languages · 1 ▾')['style'] == 'success'
+        assert not may(find(await bot.press(ANU, 'al#other'), 'editMessageMedia'), '✅ Korean')
+        assert (await films.users.find_one({'_id': ANU}))['alerts'] == ['ta', 'other']
         assert not may(find(await bot.press(ANU, 'al#all'), 'editMessageMedia'), '✅ Tamil')
         assert (await films.users.find_one({'_id': ANU}))['alerts'] == ['all']
         assert not may(find(await bot.press(ANU, button(call, '✕')['callback_data']), 'editMessageMedia'), '✕')

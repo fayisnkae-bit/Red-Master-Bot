@@ -180,7 +180,8 @@ async def alerts(client, query):
     choice = query.data.partition('#')[2]
     if choice in chat.CHOICES:
         await chat.change_alert(query.from_user, choice)
-    await show(client, query, await chat.alerts_page(query.from_user))
+    inside = choice in ('more', 'other', *chat.OTHERS)
+    await show(client, query, await (chat.other_alerts if inside else chat.alerts_page)(query.from_user))
 
 
 @Client.on_callback_query(filters.regex(r'^wx#'))

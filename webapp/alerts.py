@@ -7,7 +7,9 @@ from .parse import LANG_NAMES
 
 logger = logging.getLogger(__name__)
 MAIN = ('ml', 'ta', 'hi', 'te', 'kn', 'en')
-CHOICES = ('all', *MAIN, 'other')  # 'other' is every language without its own button, such as Korean
+# In the drop-down list. 'other' is all of them together.
+OTHERS = ('ko', 'zh', 'ja', 'id', 'th', 'vi', 'ms', 'es', 'fr', 'de', 'it', 'ru', 'tr', 'ar', 'fa', 'ur', 'bn', 'mr', 'pa', 'gu')
+CHOICES = ('all', *MAIN, 'other', *OTHERS)
 HEADING = {'en': 'New Movies', 'ml': 'ആപ്പിൽ പുതിയത്', 'hi': 'ऐप में नया', 'kn': 'ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೊಸದು', 'te': 'యాప్‌లో కొత్తవి'}
 QUIET, LONGEST, LIST = 300, 3600, 15  # Wait until uploading stops for 5 minutes, but not more than an hour
 

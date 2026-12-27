@@ -504,8 +504,8 @@ def test_new_film_alerts():
             return user not in blocked
         async with World(auto=True) as w:
             alerts = Alerts(w.films, send, lambda user: user != 9)
-            for user, langs in ((5, ['ta']), (6, ['all']), (7, ['ml', 'zz', 3]), (8, []), (9, ['all']), (10, ['ta', 'other'])):
-                assert (await w.ask('alerts', {'langs': langs, 'lang': 'hi' if user == 6 else 'x'}, user=user))['alerts'] == [x for x in langs if x in ('ta', 'ml', 'all', 'other')]
+            for user, langs in ((5, ['ta']), (6, ['all']), (7, ['ml', 'zz', 3]), (8, []), (9, ['all']), (10, ['ta', 'other']), (11, ['ko'])):
+                assert (await w.ask('alerts', {'langs': langs, 'lang': 'hi' if user == 6 else 'x'}, user=user))['alerts'] == [x for x in langs if x in ('ta', 'ml', 'all', 'other', 'ko')]
             assert (await w.ask('home', user=5))['alerts'] == ['ta'] and (await w.ask('home', user=8))['alerts'] == []
             assert (await w.ask('alerts', {'langs': 'ta'}, user=8))['alerts'] == []
             await w.add('old', 'Old One 2019 Tamil 720p mkv')
@@ -532,8 +532,9 @@ def test_new_film_alerts():
             await w.add('i', 'Film I 2026 Indonesian + Hindi 720p mkv')
             await w.add('n', 'Film N 2026 720p mkv')                                 # nobody knows its language
             await w.films.sync()
-            assert await alerts.check(time.time() + 301) == 2 and [u for u, _, _ in got] == [6, 10]
+            assert await alerts.check(time.time() + 301) == 3 and [u for u, _, _ in got] == [6, 10, 11]
             assert 'Film K</b> (2026) · Korean' in got[1][1] and 'Indonesian' in got[1][1] and 'Film N' not in got[1][1] and 'Film N' in got[0][1]
+            assert 'Film K' in got[2][1] and 'Film I' not in got[2][1]
             blocked.add(6)
             await w.add('d', 'Film D 2026 Malayalam 720p mkv')
             await w.films.sync()
