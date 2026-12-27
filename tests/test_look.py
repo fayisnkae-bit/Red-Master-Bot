@@ -299,8 +299,10 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🎟 My Fan Card'], ['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
-        assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🎟 My Fan Card'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
+        assert button(call, 'Fan Card')['style'] == button(call, 'Search')['style'] == 'primary'
+        site_call = find(await bot.write(BOSS, '/website'), 'sendMessage')[0]  # The website is in the menu
+        assert button(site_call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(site_call, 'Open Movie')['style'] == 'danger'
         assert button(call, 'Help')['style'] == button(call, 'Add To Group')['style'] == 'danger'
         # Start is one message. The button some people still have under the typing box keeps working.
         assert [c.method for c in await bot.write(BOSS, '/start')] == ['sendPhoto']
