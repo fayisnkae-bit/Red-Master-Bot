@@ -294,7 +294,7 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['👥 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
         assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
         assert button(call, 'Help')['style'] == button(call, 'Add To Group')['style'] == 'danger'
         # Start is one message. The button some people still have under the typing box keeps working.
@@ -463,7 +463,7 @@ async def everything():
         call, = find(bot.calls, 'file')
         assert find(bot.calls, 'delete')[0].gone == find(newer, 'sendPhoto')[0].id
         assert call.file == 'a2' and call.secure and call.text.startswith('<b>✅ Thank you for joining, Anu &lt;3!</b>\nHere is your film.\n\n<b>Sintel</b> (2010)\n1080p · Tamil · 1.3 GB')
-        assert words(call) == [['🎞 Other Files', '➕ Save Movie'], ['👥 Movie Group', '🔥 New OTT Movies']]
+        assert words(call) == [['🎞 Other Files', '➕ Save Movie'], ['🎬 Movie Group', '🔥 New OTT Movies']]
         bot.members[CHANNEL].add(BEN)  # Already a member, but never asked to join through the bot
         assert find(await bot.write(BEN, '/start file_a1'), 'file') and await JoinReqs().get_user(BEN)
 

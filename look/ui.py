@@ -25,7 +25,7 @@ API = 'https://api.telegram.org'
 PICTURES = Path(__file__).resolve().parent.parent / 'pictures'
 BLUE, GREEN, RED = 'primary', 'success', 'danger'
 # Words that begin a green or red button. Every other button is blue.
-GREENS = ('✅', '🟢', '➕', '📥', '🎬 ', '🤖', '🎞 Quality', '🌐', '📁 My Saved', '🔔 My Alerts', '🔔 Tell Me', '💬 Contact')
+GREENS = ('✅', '🟢', '➕', '📥', '🤖', '🎞 Quality', '🌐', '📁 My Saved', '🔔 My Alerts', '🔔 Tell Me', '💬 Contact')
 REDS = ('‹ Back', '✕', '⚑', '🗑 Delete')
 _sent = {}  # Picture name -> Telegram's file id, so each picture is uploaded once
 _state = {'session': None, 'off_until': 0, 'store': None}

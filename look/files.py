@@ -88,7 +88,7 @@ def caption(name, size, original=None, video=True, joined=None, said=''):
 
 
 def links():
-    return [b('👥 Movie Group', url=GRP_LNK), b('🔥 New OTT Movies', url=CHNL_LNK)]
+    return [b('🎬 Movie Group', url=GRP_LNK), b('🔥 New OTT Movies', url=CHNL_LNK)]
 
 
 def under_file(file_id, films=None, saved=False):

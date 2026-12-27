@@ -31,7 +31,7 @@ def home(user):
         [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search Movies', 'find')] + ([b('🆕 New Movies', 'new#0#')] if listed else []),
         [b('🔔 My Alerts', 'al'), b('📁 My Saved Movies', 'mine#0#')] if listed else [],
-        [b('👥 Movie Group', url=GRP_LNK), b('🔥 New OTT Movies', url=CHNL_LNK)],
+        [b('🎬 Movie Group', url=GRP_LNK), b('🔥 New OTT Movies', url=CHNL_LNK)],
         [b('💡 Help', 'help', style=RED), b('➕ Add To Group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
 
 
@@ -94,7 +94,7 @@ PAGES = {
     'about': ('about', f'<b>MASTER 4.0</b>\nFilms in your language.\n\nOwner: @{APP_ADMIN}\n\n'
               'Pictures: “Sintel” and “Tears of Steel”, © Blender Foundation, '
               '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and recoloured.',
-              lambda: [[b('💬 Contact Admin', url=ADMIN)], [b('👥 Movie Group', url=GRP_LNK), b('💻 Source Code', 'source')], back()]),
+              lambda: [[b('💬 Contact Admin', url=ADMIN)], [b('🎬 Movie Group', url=GRP_LNK), b('💻 Source Code', 'source')], back()]),
     'source': ('about', '<b>💻 Projects And Source Code</b>\nFor any project or source code, please ask the admin.',
                lambda: [[b('💬 Contact Admin', url=ADMIN)], back('about')]),
     'owner_info': ('about', f'<b>Bot Owner</b>\n@{APP_ADMIN}', lambda: [[b('💬 Contact Admin', url=ADMIN)], back('start')]),
