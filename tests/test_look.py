@@ -752,7 +752,7 @@ def test_fan_card():
             await bot.write(ANU, '/start')
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
             assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0, 'POPCORN THIEF') and 'You are: Popcorn Thief' in call.text and 'Level 2 has a secret name' in call.text and 'Seat Kicker' not in call.text
-            assert words(call) == [['📤 Invite Your Friends'], ['‹ Back']] and button(call, 'Invite')['url'].startswith('https://t.me/share/url?') and 'start%3Dfan_4' in button(call, 'Invite')['url'] and button(call, 'Invite')['style'] == 'success'
+            assert words(call) == [['📤 Invite Your Friends'], ['🎬 Join Movie Group'], ['‹ Back']] and button(call, 'Invite')['url'].startswith('https://t.me/share/url?') and 'start%3Dfan_4' in button(call, 'Invite')['url'] and button(call, 'Invite')['style'] == 'success'
             words_sent = parse_qs(urlparse(button(call, 'Invite')['url']).query)['text'][0]
             assert 'MOVIE NIGHT?' in unicodedata.normalize('NFKC', words_sent) and 't.me' not in words_sent and len(button(call, 'Invite')['url']) < 1500
             # Opened again, nothing changed: it is not drawn again. The button on the start page: a new message with confetti, and the start page goes away.
@@ -767,7 +767,7 @@ def test_fan_card():
             bot.no_effects = True  # Telegram does not want confetti: the card comes without it
             assert not find(await bot.press(ANU, 'card'), 'sendPhoto')[0].party and ui._state['no_party']
             bot.no_effects, ui._state['no_party'] = False, False
-            assert call.picture == 'known' and len(draws) == count and words(call)[1] == ['‹ Back'] and not any(x.startswith('~') for x in ui._sent)
+            assert call.picture == 'known' and len(draws) == count and words(call)[1:] == [['🎬 Join Movie Group'], ['‹ Back']] and not any(x.startswith('~') for x in ui._sent)
             # Sharing: the picture, and a link that has the seat and not the person's Telegram number
             await inline.answer(bot, Ask(ANU))
             result, = bot.shared

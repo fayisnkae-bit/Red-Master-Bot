@@ -104,11 +104,12 @@ async def show(client, user, new=False):
         ui._sent[look] = fan['file']  # The card did not change, so it is not drawn and uploaded again
     # Telegram's own list of chats, and then the normal send arrow
     share = b('📤 Invite Your Friends', style=GREEN, url=invite_link(number, INVITE))
+    group = [b('🎬 Join Movie Group', url=GRP_LNK)]
     if new:
         text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nInvite a friend to get a better name! 😄\n\n✍️ Now write a movie name.'
-        rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
+        rows = [[share], group, [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
-        text, rows = words(friends, fan.get('news', []), movies), [[share], [b('‹ Back', 'start')]]
+        text, rows = words(friends, fan.get('news', []), movies), [[share], group, [b('‹ Back', 'start')]]
     picture = look, lambda: draw.fan(*card)
 
     async def put():
