@@ -783,10 +783,10 @@ def test_fan_card():
             # A new friend gets one message, and counts once
             calls = await bot.write(BEN, '/start fan_4')
             call, = find(calls, 'sendPhoto')
-            assert 'Welcome, Ben!' in call.text and 'Type a movie or series name' in call.text and words(call)[:2] == [['📤 Invite Your Friends'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
+            assert 'Welcome, Ben!' in call.text and 'Type a movie or series name' in call.text.split('<blockquote>')[-1] and words(call)[:2] == [['📤 Invite Your Friends'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
             assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
             call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
-            assert 'YOUR MYSTERIOUS CARD' in call.text and words(call) == [['📤 Invite Your Friends'], ['🎬 Join Movie Group'], ['‹ Back']] and 'Type a movie or series name' in call.text  # A friend's link shows the group
+            assert 'YOUR MYSTERIOUS CARD' in call.text and words(call) == [['📤 Invite Your Friends'], ['🎬 Join Movie Group'], ['‹ Back']] and 'Type a movie or series name' in call.text.split('<blockquote>')[-1]  # A friend's link shows the group
             assert words(find(await bot.write(BEN, '/start card'), 'sendPhoto')[0]) == words(find(await bot.press(BEN, 'card'), 'sendPhoto')[0]) == [['📤 Invite Your Friends'], ['‹ Back']]
             call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card, with the news
             assert 'Ben joined with your card!' in call.text and 'You are: Seat Kicker' in call.text and 'Secret name opened' in call.text and draws[-1][2:5] == (2, 0, 1)
