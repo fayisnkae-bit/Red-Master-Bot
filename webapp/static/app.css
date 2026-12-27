@@ -109,6 +109,8 @@ section > h2 { padding: 0 20px 14px; }
 .todo { margin: 24px 20px 0; border-radius: 16px; background: #1b2a3a; padding: 12px 12px 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
 .todo .main { width: auto; min-height: 44px; flex: none; font-size: 15px; }
 .tmdb { padding: 40px 20px 0; font-size: 14px; color: var(--muted); }
+.credit { padding-top: 16px; display: flex; align-items: center; gap: 14px; }
+.tmdblogo { flex: none; width: 44px; height: 44px; fill: #01b4e4; }
 .wait { height: 100%; display: grid; place-items: center; }
 .wait::after { content: ''; width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--soft); border-top-color: var(--ice); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }

@@ -93,7 +93,8 @@ PAGES = {
                                  ('/mylist', 'the movies you saved')), lambda: [back('owners')]),
     'about': ('about', f'<b>MASTER 4.0</b>\nFilms in your language.\n\nOwner: @{APP_ADMIN}\n\n'
               'Pictures: “Sintel” and “Tears of Steel”, © Blender Foundation, '
-              '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and recoloured.',
+              '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and recoloured.\n\n'
+              'Movie details and posters: <a href="https://www.themoviedb.org">TMDB</a>. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
               lambda: [[b('💬 Contact Admin', url=ADMIN)], [b('🎬 Movie Group', url=GRP_LNK), b('💻 Source Code', 'source')], back()]),
     'source': ('about', '<b>💻 Projects And Source Code</b>\nFor any project or source code, please ask the admin.',
                lambda: [[b('💬 Contact Admin', url=ADMIN)], back('about')]),
