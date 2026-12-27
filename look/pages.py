@@ -19,7 +19,7 @@ def bot_link(payload=''):
 
 
 # Voice search is shown only when it works
-START_HOW = (f"{bold('✍️ Write a movie name')}\n{bold('🎤 Or say it in a voice message')}\nFor example: The Kid" if VOICE_URL and VOICE_KEY
+START_HOW = (f"{bold('✍️ Write a movie name')}\n{bold('🎤 Or say it in a voice message')}\nFor example: Leo 2008" if VOICE_URL and VOICE_KEY
              else f"{bold('✍️ Write a movie name to start')}\nFor example: Sintel 2010")
 
 
