@@ -19,7 +19,7 @@ BOSS, ANU, BEN, GROUP, CHANNEL, LOG = 11111, 22222, 33333, -1005, -1007, -1009
 if '127.0.0.1' in URI:
     os.environ.update(BOT_TOKEN='1:secret', ADMINS=str(BOSS), CHANNELS='-1001', LOG_CHANNEL=str(LOG), API_ID='1', API_HASH='x', REQ_CHANNEL=str(CHANNEL),
                       DATABASE_URI=URI, SECONDDB_URI=URI.replace('127.0.0.1', 'localhost'), DATABASE_NAME='look_test', COLLECTION_NAME='files',
-                      APP_MODE='admins', APP_URL='https://app.example/app')
+                      APP_MODE='admins', APP_URL='https://app.example/app', VOICE_URL='http://voice.test', VOICE_KEY='key')
     LOOP = asyncio.new_event_loop()
     asyncio.set_event_loop(LOOP)
     sys.modules.setdefault('imdb', N(Cinemagoer=lambda *a, **k: None))  # Film facts from the internet are not tested here
@@ -30,7 +30,7 @@ if '127.0.0.1' in URI:
     from pyrogram.errors import PeerIdInvalid, UrlInvalid, UserNotParticipant
     from pyrogram.handlers import CallbackQueryHandler, MessageHandler
     from plugins import banned, commands, join_req, look as buttons, p_ttishow, pm_filter
-    from look import chat, pages, ui
+    from look import chat, pages, sounds, ui, voice
     from look.files import RECENT, caption, clean, label, read, size_text
     from look.store import seat
     from utils import temp
@@ -102,6 +102,13 @@ class Bot:
             raise UrlInvalid
         self.note('answer', text=text, url=url, alert=show_alert)
 
+    async def send_chat_action(self, chat_id, action):
+        assert action == enums.ChatAction.TYPING
+
+    async def download_media(self, message, in_memory):
+        assert message.voice and in_memory
+        return io.BytesIO(b'OggS')
+
     async def get_chat_member(self, chat_id, user_id):
         if user_id not in self.members[chat_id]:
             raise UserNotParticipant
@@ -138,6 +145,12 @@ class Bot:
         self.last = types.Message(id=self.n, chat=self.place(chat_id or user_id), from_user=self.user(user_id), text=types.messages_and_media.message.Str(text), outgoing=False, client=self, **more)
         return await self.run(MessageHandler, self.last)
 
+    async def speak(self, user_id, seconds=3, chat_id=None):
+        self.n += 1
+        self.last = types.Message(id=self.n, chat=self.place(chat_id or user_id), from_user=self.user(user_id), outgoing=False, client=self,
+                                  voice=types.Voice(file_id='v', file_unique_id='v', duration=seconds, file_size=9000))
+        return await self.run(MessageHandler, self.last)
+
     async def press(self, user_id, data, chat_id=None, text='x', photo=True, reply_to=None, message_id=50):
         message = types.Message(id=message_id, chat=self.place(chat_id or user_id), photo=N() if photo is True else photo, text=None if photo else text, reply_to_message=reply_to, client=self)
         query = types.CallbackQuery(id='q', from_user=self.user(user_id), chat_instance='', message=message, data=data, client=self)
@@ -165,6 +178,83 @@ def test_reading_and_labels():
     assert caption('Sintel 2010 720p Tamil mkv', 700 * 1024 ** 2)['caption'] == '<b>Sintel</b> (2010)\n720p · Tamil · 700 MB\n\nEnjoy the film! 🍿'
     assert '<b>a &lt;b&gt;' in caption('a <b> [x]', 5, video=False)['caption'] and caption(None, 5, video=False)['caption'] == '<b>Your file</b>\n5 Bytes'
     assert clean('Spider-Man (2002) [x] *') == 'Spider Man 2002 x'
+
+
+def test_sounds():
+    films = [('Venom', 2018), ('The Mummy', 1999), ('Tears of Steel', 2012), ('Sintel', 2010), ('Drishyam', 2013), ('Drishyam 2', 2021), ('Vikram', 2022)]
+
+    def said(*heard):
+        sure, places = sounds.find(heard, films)
+        return sure, [films[i][0] for i in places]
+    assert said('Tears of Steel, 2012', 'टेर्स अबस्टील, 2012') == (True, ['Tears of Steel'])
+    assert said('Send me Sintel movie, please.')[0] and said('വിക്രം സിനിമ വേണം') == (True, ['Vikram'])
+    # "venam" (I want) is not the film Venom, and "muvi" is not The Mummy
+    sure, names = said('The Aesop is still cinema venom.', 'वी एर सोबस्टील सिनिमा वेनम', 'THE AIR SOAP IS STILL CINEMA VENOM')
+    assert not sure and names[0] == 'Tears of Steel'
+    assert said('Venom') == (True, ['Venom']) and said('Mugget your soft steel mumi chahe', 'मुहेत यर सबस्टील मुमी चाहे')[1] == ['Tears of Steel']
+    assert said('Drishyam 2')[1][0] == 'Drishyam 2' and said('Drishyam')[1][0] == 'Drishyam'
+    assert not said('Tears of Steel 1999')[0]  # Another year is another film
+    assert said('hello how are you today') == said('') == said() == said('༲༲ ༳ི ༳') == (False, [])
+    many = [(f'{a} {n}', 2000) for a, _ in films for n in range(300)] + [('Interstellar', 2014)]
+    assert many[sounds.find(['interstellar movie'], many)[1][0]][0] == 'Interstellar'
+
+
+async def by_voice(bot, films):
+    now = {}
+
+    async def worker(request):
+        assert request.headers['Authorization'] == 'Bearer key'
+        if request.content_type == 'application/json':
+            assert (await request.json())['texts'] == now['heard']
+            return web.json_response({'name': now['name']})
+        assert request.content_type == 'audio/ogg' and await request.read() == b'OggS'
+        return web.json_response({'heard': now['heard']}, status=now['status'])
+    site = web.Application()
+    site.router.add_post('/', worker)
+    server = TestServer(site)
+    await server.start_server()
+    voice.VOICE_URL = str(server.make_url('/'))
+
+    async def say(*heard, user=BOSS, name='', status=200, **more):
+        now.update(heard=list(heard), name=name, status=status)
+        return await bot.speak(user, **more)
+    try:
+        assert '🎤 Or say it in a voice message' in find(await bot.write(BOSS, '/start'), 'sendPhoto')[0].text
+        # One file: it comes right away, in one message
+        calls = await say('Tears of Steel, 2012')
+        assert [c.method for c in calls] == ['file'] and calls[0].file == 'b1' and 'You said: Tears of Steel' in calls[0].text and 'Enjoy the film' in calls[0].text
+        # More files: they choose
+        call = (await say('Sintel'))[0]  # It has no picture in this test
+        assert 'You said: Sintel' in call.text and '5 files found. Choose one.' in call.text and button(call, '1080p · Tamil')
+        assert may((await bot.press(BOSS, button(call, 'Quality')['callback_data'], photo=False))[1:], '720p · 2')
+        # Not certain: nothing is sent before they tap
+        calls = await say('The Aesop is still cinema venom.', 'वी एर सोबस्टील सिनिमा वेनम')
+        assert len(calls) == 1 and 'Did you mean' in calls[0].text
+        spoken, data = bot.last, button(calls[0], 'Tears of Steel (2012)')['callback_data']
+        calls = await bot.press(BOSS, data, reply_to=spoken)
+        assert find(calls, 'file')[0].file == 'b1' and find(calls, 'delete')
+        assert may([c for c in await bot.press(BOSS, data[:data.rindex('#') + 1], reply_to=spoken) if hasattr(c, 'rows')], 'Write the name')
+        # Files outside the film list, and films that are not here
+        call = (await say('dark season one', name='Dark'))[0]
+        assert 'You said: Dark' in call.text and '2 files found' in call.text
+        call = find(await say('film q', name='Film Q 2026'), 'sendPhoto')[0]
+        assert 'You said: Film Q 2026' in call.text and button(call, 'Tell me')
+        # People who did not join the channel are asked first
+        assert 'Join' in str(words(find(await say('Tears of Steel', user=BEN), 'sendPhoto')[0]))
+        # Nothing was heard, too long, the service is resting, too many
+        for heard in ((), ('good morning',)):
+            call = (await say(*heard))[0]
+            assert 'I could not hear a movie name' in call.text and button(call, 'Write the name')['callback_data'] == 'find'
+        assert 'too long' in (await say('Sintel', seconds=31))[0].text
+        assert 'resting' in (await say('Sintel', status=503))[0].text
+        voice.asked[BOSS] = [time.time()] * voice.PER_HOUR
+        assert 'try again in an hour' in (await say('Sintel'))[0].text
+        # Voices in groups are people talking
+        with pytest.raises(AssertionError, match='Nobody answered'):
+            await say('Sintel', chat_id=GROUP)
+    finally:
+        voice.asked.clear()
+        await server.close()
 
 
 def test_everything():
@@ -211,6 +301,7 @@ async def everything():
         assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
         assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the movie name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text
         assert find(await bot.press(ANU, 'find'), 'plain')[0].more['reply_markup'].placeholder
+        await by_voice(bot, films)
         # The list behind /
         assert (await bot.write(ANU, '/search'))[0].more['reply_markup'].placeholder
         call = (await bot.write(ANU, '/search', GROUP))[0]

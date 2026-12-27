@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from pyrogram.enums import ParseMode
 from info import CHNL_LNK, CUSTOM_FILE_CAPTION, GRP_LNK
 from webapp.parse import SERIES, norm, parse
-from .ui import b
+from .ui import b, bold
 
 LANGUAGES = {'en': 'English', 'ta': 'Tamil', 'ml': 'Malayalam', 'hi': 'Hindi', 'te': 'Telugu', 'kn': 'Kannada', 'bn': 'Bengali',
              'mr': 'Marathi', 'pa': 'Punjabi', 'ko': 'Korean', 'ja': 'Japanese', 'zh': 'Chinese'}
@@ -61,7 +61,12 @@ def label(file, with_name):
     return name + about(file)
 
 
-def caption(name, size, original=None, video=True, joined=None):
+def you_said(said):
+    """The first line of an answer to a voice message."""
+    return f"{bold('🎤 You said:')} {html.escape(said)}\n\n" if said else ''
+
+
+def caption(name, size, original=None, video=True, joined=None, said=''):
     """The text under a sent file. CUSTOM_FILE_CAPTION, if the owner set one, is used instead."""
     if CUSTOM_FILE_CAPTION:
         try:
@@ -78,6 +83,7 @@ def caption(name, size, original=None, video=True, joined=None):
         text += '\n\nEnjoy the film! 🍿'
     if joined:
         text = f"<b>✅ Thank you for joining, {joined}!</b>\nHere is your {'film' if video else 'file'}.\n\n" + text
+    text = you_said(said) + text
     return {'caption': text[:1000], 'parse_mode': ParseMode.HTML}
 
 
@@ -142,11 +148,12 @@ def in_order(files, text=''):
 
 class Results:
     """What one person searched for, and the page, language and quality they chose."""
-    def __init__(self, key, user, files, total=None, film=None, search='', back='', secure=False, per_page=10, group=True, deleted=False, cap=''):
+    def __init__(self, key, user, files, total=None, film=None, search='', back='', secure=False, per_page=10, group=True, deleted=False, cap='', said=''):
         self.key, self.user, self.search = key, user, search
         self.files = files if film else in_order(files, search)
         self.total, self.film, self.back = max(total or 0, len(files)), film, back
         self.secure, self.per_page, self.group, self.deleted, self.cap = secure, per_page, group, deleted, cap
+        self.said = said  # What was heard, when they asked by voice
         self.lang = self.q = ''
         self.page, self.name, self.at = 0, '', time.time()
 
@@ -181,12 +188,12 @@ class Results:
         found = f"{count} {'file' if count == 1 else 'files'} found"
         picked = ' · '.join(x for x in (self.q, LANGUAGES.get(self.lang)) if x)
         lines = [f'🎬 <b>{html.escape(self.name)}</b>'] if self.name else []
-        lines.append(f'For {who} · {found}' + (f' · {picked}' if picked else ''))
+        lines.append((f'{found}' if self.said else f'For {who} · {found}') + (f' · {picked}' if picked else '') + ('. Choose one. 👇' if self.said else ''))
         if self.total > len(self.files):
             lines.append(f'The newest {len(self.files)} are shown. Write the full name and year to find yours faster.')
         if self.deleted:
             lines.append('⏳ Deleted after 10 minutes')
-        return '\n'.join(lines)
+        return you_said(self.said) + '\n'.join(lines)
 
     def choose_text(self, who, what):
         only = 'this film has' if len(self.films()) == 1 else 'these files have'

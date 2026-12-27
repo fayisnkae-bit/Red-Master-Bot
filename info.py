@@ -76,6 +76,9 @@ if APP_MODE not in ('off', 'admins', 'everyone'):
     raise SystemExit("APP_MODE must be off, admins or everyone.")
 APP_URL = environ.get('APP_URL', '').strip() or (environ.get('RENDER_EXTERNAL_URL', '').rstrip('/') + '/app' if environ.get('RENDER_EXTERNAL_URL') else '')
 TMDB_API_KEY = environ.get('TMDB_API_KEY', '').strip()
+# Voice search: the address and the key of the Cloudflare Worker in voice/worker.js. Without them it is off.
+VOICE_URL = environ.get('VOICE_URL', '').strip()
+VOICE_KEY = environ.get('VOICE_KEY', '').strip()
 APP_ADMIN = environ.get('APP_ADMIN', 'Master4_Admin').strip().lstrip('@')  # In the app, "Contact admin" opens this chat and reports go to it
 
 GRP_LNK = environ.get('GRP_LNK', 'https://t.me/+eh8kfm_AKC5mMTAx')

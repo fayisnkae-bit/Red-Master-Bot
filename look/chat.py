@@ -16,7 +16,7 @@ from webapp.alerts import CHOICES
 from webapp.parse import is_video, parse
 from webapp.reports import reporter
 from . import draw, ui
-from .files import LANGUAGES, RECENT, Results, caption, clean, film_of, full_name, read, search, under_file
+from .files import LANGUAGES, RECENT, Results, caption, clean, film_of, full_name, read, search, under_file, you_said
 from .pages import bot_link, in_group
 from .store import Joins, seat
 from .ui import b, mention
@@ -247,16 +247,16 @@ def ask_state(key, user, text):
     return RECENT.keep(key, Asked(key=key, user=user.id if user else 0, title=title[:80], year=got['year'], text=text, at=time.time()))
 
 
-async def not_found(client, message, text):
+async def not_found(client, message, text, said=''):
     asked, films = ask_state(f'{message.chat.id}-{message.id}', message.from_user, text), temp.APP
     # In a group, a long sentence with no film in it is people talking
     talking = not private(message.chat) and len(text.split()) > 8 and not asked.year
     cards = [c for c in films.search(asked.title)['films'] if c['ready']][:4] if films is not None else []
     if not cards:
-        return None if talking else await not_here(client, message.chat, message.from_user, asked, message.id)
+        return None if talking else await not_here(client, message.chat, message.from_user, asked, message.id, said)
     rows = [[b(full_name(c['title'], c['year']) + (' · ' + ', '.join(LANGUAGES[x] for x in c['langs'][:3]) if c['langs'] else ''),
                f"sg#{asked.key}#{c['id']}")] for c in cards]
-    sent = await ui.send(client, message.chat.id, f'🔍 <b>No film named “{html.escape(asked.title)}”</b>\nDid you mean one of these, {mention(message.from_user)}?',
+    sent = await ui.send(client, message.chat.id, you_said(said) + f'🔍 <b>No film named “{html.escape(asked.title)}”</b>\nDid you mean one of these, {mention(message.from_user)}?',
                          rows + [[b('None of these', f'sg#{asked.key}#')]], reply_to=message.id)
     await tidy(client, message.chat, sent.id, message.id)
     return sent
@@ -287,12 +287,12 @@ def name_first(asked, text):
     return f'🔍 <b>{html.escape(full_name(asked.title, asked.year))}</b> is not here yet.\n{text}'
 
 
-async def not_here(client, chat, user, asked, reply_to=None):
+async def not_here(client, chat, user, asked, reply_to=None, said=''):
     mine = bool(user and temp.WAITS and await temp.WAITS.has(user.id, asked.title, asked.year))
     text, rows = await missing_view(asked, mention(user), mine)
     if not draw.can_write(asked.title):
         text = name_first(asked, text)
-    sent = await ui.send(client, chat.id, text, rows, await missing_photo(asked, mine), reply_to=reply_to)
+    sent = await ui.send(client, chat.id, you_said(said) + text, rows, await missing_photo(asked, mine), reply_to=reply_to)
     await tidy(client, chat, sent.id)
     return sent
 
@@ -319,7 +319,7 @@ def wait_sender(client):
 
 # Files
 
-async def send_file(client, user_id, file, secure=False, joined=None):
+async def send_file(client, user_id, file, secure=False, joined=None, said=''):
     """Send one film file with its text and buttons. `file` needs file_id, file_name, file_size and caption."""
     films = temp.APP
     saved = False
@@ -329,7 +329,7 @@ async def send_file(client, user_id, file, secure=False, joined=None):
     video = is_video(file.file_name, getattr(file, 'mime_type', None), getattr(file, 'file_type', None))
     return await client.send_cached_media(
         chat_id=user_id, file_id=file.file_id, protect_content=secure, reply_markup=ui.plain(under_file(file.file_id, films, saved)),
-        **caption(file.file_name, file.file_size, file.caption, video, joined))
+        **caption(file.file_name, file.file_size, file.caption, video, joined, said))
 
 
 # Lists of films in the private chat

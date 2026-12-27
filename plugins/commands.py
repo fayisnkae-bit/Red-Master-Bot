@@ -39,8 +39,8 @@ def private_message(client, user, payload):
 
 
 @Client.on_message(filters.command("start") & filters.incoming)
-async def start(client, message, joined=None):
-    """`joined` is the person's name when they just joined the channel to get this file."""
+async def start(client, message, joined=None, said=''):
+    """`joined` is the person's name when they just joined the channel to get this file. `said` is the film name they said by voice."""
     if message.chat.type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         if message.from_user:
             text, rows = pages.in_group(message.from_user)
@@ -248,7 +248,7 @@ async def start(client, message, joined=None):
             reply_markup=InlineKeyboardMarkup(btn)
         )
         return
-    await chat.send_file(client, user.id, files, secure=pre == 'checksubp', joined=joined)
+    await chat.send_file(client, user.id, files, secure=pre == 'checksubp', joined=joined, said=said)
 
 
 @Client.on_message(filters.command('channel') & filters.user(ADMINS))

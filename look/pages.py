@@ -1,5 +1,5 @@
 """The bot's pages in a private chat: welcome, help, and the pages for group owners and admins."""
-from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL, CHNL_LNK, GRP_LNK
+from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL, CHNL_LNK, GRP_LNK, VOICE_KEY, VOICE_URL
 from utils import temp
 from .ui import RED, b, bold, name_of
 
@@ -18,11 +18,16 @@ def bot_link(payload=''):
     return f'https://t.me/{temp.U_NAME}' + (f'?start={payload}' if payload else '')
 
 
+# Voice search is shown only when it works
+START_HOW = (f"{bold('✍️ Write a movie name')}\n{bold('🎤 Or say it in a voice message')}\nFor example: Tears of Steel 2012" if VOICE_URL and VOICE_KEY
+             else f"{bold('✍️ Write a movie name to start')}\nFor example: Sintel 2010")
+
+
 def home(user):
     listed = temp.APP is not None
     return 'welcome', (f"{bold('🎟 YOUR MOVIE TICKET')}\n\n{bold('👤 Guest:')} {name_of(user)}\n{bold('💺 Seat:')} The best one\n"
                        f"{bold('🕘 Show time:')} Any time you like\n{bold('🍿 Popcorn:')} Bring your own 😄\n\n"
-                       f"<blockquote>{bold('✍️ Write a movie name to start')}\nFor example: Sintel 2010</blockquote>"), [
+                       f"<blockquote>{START_HOW}</blockquote>"), [
         [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
         [b('🔔 My alerts', 'al'), b('📁 My saved movies', 'mine#0#')] if listed else [],

@@ -2,9 +2,10 @@
 import re
 import time
 from pyrogram import Client, filters
+from pyrogram.enums import ChatAction
 from pyrogram.types import ForceReply
 from info import IS_VERIFY
-from look import chat, pages, ui
+from look import chat, pages, ui, voice
 from look.files import Results, film_of, full_name, read, under_file
 from look.ui import mention
 from utils import is_subscribed, temp
@@ -73,6 +74,14 @@ async def search(client, message):
     from plugins.pm_filter import give_filter  # It loads after this file
     message.text = type(message.text)(name)
     await give_filter(client, message)  # The same as writing the name, with the group's own settings
+
+
+if voice.ON:
+    @Client.on_message(filters.private & filters.voice & filters.incoming)
+    async def by_voice(client, message):
+        if message.from_user:
+            ui.soon(client.send_chat_action(message.chat.id, ChatAction.TYPING))
+            await voice.answer(client, message)
 
 
 @Client.on_message((filters.command('website') | filters.private & filters.regex(f'^{re.escape(pages.BELOW)}$')) & filters.incoming)
@@ -264,12 +273,18 @@ async def suggestion(client, query):
     if film and chat.film_files(film):
         ui.soon(query.answer())
         message.from_user = query.from_user
-        await chat.send_results(client, message, chat.film_files(film), film=film, search=asked.title)
+        if getattr(asked, 'said', False):
+            await voice.give(client, message, film)
+        else:
+            await chat.send_results(client, message, chat.film_files(film), film=film, search=asked.title)
     elif film_id:
         return await query.answer('This film is not here any more.', show_alert=True)
     else:
         ui.soon(query.answer())
-        await chat.not_here(client, place, query.from_user, asked, message.id)
+        if getattr(asked, 'said', False):
+            await voice.not_heard(client, message)
+        else:
+            await chat.not_here(client, place, query.from_user, asked, message.id)
     await client.delete_messages(place.id, query.message.id)
 
 
