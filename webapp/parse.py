@@ -6,8 +6,16 @@ LANGS = {
     'ml': ('malayalam', 'mal'), 'hi': ('hindi', 'hin'), 'kn': ('kannada', 'kan'),
     'te': ('telugu', 'tel'), 'en': ('english', 'eng'), 'ta': ('tamil', 'tam'),
     'bn': ('bengali', 'bangla'), 'mr': ('marathi',), 'pa': ('punjabi',),
-    'ko': ('korean', 'kor'), 'ja': ('japanese', 'jpn'), 'zh': ('chinese',),
+    'ko': ('korean', 'kor'), 'ja': ('japanese', 'jpn'), 'zh': ('chinese', 'mandarin', 'cantonese'),
+    'id': ('indonesian', 'indonesia'), 'th': ('thai',), 'vi': ('vietnamese',), 'ms': ('malay',), 'ur': ('urdu',), 'gu': ('gujarati',),
+    'es': ('spanish',), 'fr': ('french',), 'de': ('german',), 'it': ('italian',), 'ru': ('russian',),
+    'tr': ('turkish',), 'ar': ('arabic',), 'fa': ('persian',),
 }
+# What people see, in this order
+LANG_NAMES = {'en': 'English', 'ta': 'Tamil', 'ml': 'Malayalam', 'hi': 'Hindi', 'te': 'Telugu', 'kn': 'Kannada', 'bn': 'Bengali',
+              'mr': 'Marathi', 'pa': 'Punjabi', 'ko': 'Korean', 'ja': 'Japanese', 'zh': 'Chinese', 'id': 'Indonesian', 'th': 'Thai',
+              'vi': 'Vietnamese', 'ms': 'Malay', 'ur': 'Urdu', 'gu': 'Gujarati', 'es': 'Spanish', 'fr': 'French', 'de': 'German',
+              'it': 'Italian', 'ru': 'Russian', 'tr': 'Turkish', 'ar': 'Arabic', 'fa': 'Persian'}
 WORD_TO_LANG = {word: code for code, words in LANGS.items() for word in words}
 QUALITY = re.compile(r'\b(2160|1440|1080|720|576|540|480|360|240)\s?p\b', re.I)
 FOUR_K = re.compile(r'\b(4k|uhd)\b', re.I)
@@ -86,6 +94,8 @@ def parse(name, caption=''):
         word = words[-1].lower().strip('&|,/')
         code = WORD_TO_LANG.get(word)
         if (word and not code) or (not word and not before) or (code == 'en' and at_year and not before):
+            break
+        if code and ' '.join(words[:-1]).lower() in ('the', 'a', 'an'):  # "The Italian 2005" is a name
             break
         words.pop()
         if code:

@@ -522,8 +522,9 @@ async def everything():
 
         # Alerts
         call = find(await bot.press(ANU, 'al'), 'editMessageMedia')[0]
-        assert words(call)[:3] == [['All New Movies'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and may([call], '✕ Filmy Xy 3')
+        assert words(call)[:3] == [['All New Movies'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and ['🌍 Other Languages'] in words(call) and may([call], '✕ Filmy Xy 3')
         assert button(find(await bot.press(ANU, 'al#ta'), 'editMessageMedia')[0], '✅ Tamil')['style'] == 'success'
+        assert button(find(await bot.press(ANU, 'al#other'), 'editMessageMedia')[0], '✅ 🌍 Other Languages')['style'] == 'success'
         assert not may(find(await bot.press(ANU, 'al#all'), 'editMessageMedia'), '✅ Tamil')
         assert (await films.users.find_one({'_id': ANU}))['alerts'] == ['all']
         assert not may(find(await bot.press(ANU, button(call, '✕')['callback_data']), 'editMessageMedia'), '✕')

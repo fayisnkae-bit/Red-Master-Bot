@@ -6,11 +6,9 @@ from collections import Counter, OrderedDict
 from types import SimpleNamespace
 from pyrogram.enums import ParseMode
 from info import CHNL_LNK, CUSTOM_FILE_CAPTION, GRP_LNK
-from webapp.parse import SERIES, norm, parse
+from webapp.parse import LANG_NAMES as LANGUAGES, SERIES, norm, parse
 from .ui import b, bold
 
-LANGUAGES = {'en': 'English', 'ta': 'Tamil', 'ml': 'Malayalam', 'hi': 'Hindi', 'te': 'Telugu', 'kn': 'Kannada', 'bn': 'Bengali',
-             'mr': 'Marathi', 'pa': 'Punjabi', 'ko': 'Korean', 'ja': 'Japanese', 'zh': 'Chinese'}
 # Words people add to a film's name. They are left out when nothing is found with them.
 EXTRA = re.compile(r'\b(pl[sz]+|plea?se?|send|give|gib|me|need|want|i|the file|file|files|full|movies?|films?|cinema|hd|download|link|bro|bruh|sir|'
                    r'admin|hello|hi|undo|kittumo|tharu(mo)?|venam|ayakku(mo)?)\b', re.I)

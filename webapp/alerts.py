@@ -3,11 +3,12 @@ import asyncio
 import html
 import logging
 import time
+from .parse import LANG_NAMES
 
 logger = logging.getLogger(__name__)
-CHOICES = ('all', 'ml', 'ta', 'hi', 'te', 'kn', 'en')
-NAMES = {'ml': 'Malayalam', 'ta': 'Tamil', 'hi': 'Hindi', 'te': 'Telugu', 'kn': 'Kannada', 'en': 'English'}
-HEADING = {'en': 'New films', 'ml': 'ആപ്പിൽ പുതിയത്', 'hi': 'ऐप में नया', 'kn': 'ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೊಸದು', 'te': 'యాప్‌లో కొత్తవి'}
+MAIN = ('ml', 'ta', 'hi', 'te', 'kn', 'en')
+CHOICES = ('all', *MAIN, 'other')  # 'other' is every language without its own button, such as Korean
+HEADING = {'en': 'New Movies', 'ml': 'ആപ്പിൽ പുതിയത്', 'hi': 'ऐप में नया', 'kn': 'ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೊಸದು', 'te': 'యాప్‌లో కొత్తవి'}
 QUIET, LONGEST, LIST = 300, 3600, 15  # Wait until uploading stops for 5 minutes, but not more than an hour
 
 
@@ -18,6 +19,10 @@ async def choose(users, user, wanted, lang):
     return chosen
 
 
+def wants(wanted, langs):
+    return 'all' in wanted or bool(set(wanted) & set(langs)) or 'other' in wanted and any(x not in MAIN for x in langs)
+
+
 async def chosen(users, user):
     return (await users.find_one({'_id': user}, {'alerts': 1}) or {}).get('alerts', [])
 
@@ -25,7 +30,7 @@ async def chosen(users, user):
 def message(cards, lang):
     lines = []
     for card in cards[:LIST]:
-        about = ', '.join(NAMES[x] for x in card['langs'] if x in NAMES)
+        about = ', '.join(LANG_NAMES[x] for x in card['langs'] if x in LANG_NAMES)
         lines.append(f"<b>{html.escape(card['title'][:100])}</b>" + (f" ({card['year']})" if card['year'] else '') + (f' · {about}' if about else ''))
     more = f'\n+ {len(cards) - LIST}' if len(cards) > LIST else ''
     return f"🔔 <b>{HEADING.get(lang, HEADING['en'])}</b>\n\n" + '\n'.join(lines) + more
@@ -59,7 +64,7 @@ class Alerts:
         cards, sent = [films.card(f) for f in new], 0
         for person in await films.users.find({'alerts.0': {'$exists': True}}, {'alerts': 1, 'lang': 1}).to_list(None):
             wanted = person['alerts']
-            mine = [c for c in cards if 'all' in wanted or set(wanted) & set(c['langs'])]
+            mine = [c for c in cards if wants(wanted, c['langs'])]
             if not mine or not self.allowed(person['_id']):
                 continue
             picture = None

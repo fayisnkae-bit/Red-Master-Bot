@@ -12,7 +12,7 @@ from database.users_chats_db import db as people
 from info import ADMINS, APP_ADMIN, LOG_CHANNEL, MAX_B_TN, NO_RESULTS_MSG, USE_CAPTION_FILTER
 from Script import script
 from utils import get_poster, get_settings, get_shortlink, save_group_settings, temp
-from webapp.alerts import CHOICES
+from webapp.alerts import CHOICES, MAIN
 from webapp.parse import is_video, parse
 from webapp.reports import reporter
 from . import draw, ui
@@ -387,11 +387,12 @@ def new_languages(now):
 async def alerts_page(user):
     films = temp.APP
     on = (await films.users.find_one({'_id': user.id}) or {}).get('alerts', [])
-    choices = [b(('✅ ' if x in on else '') + LANGUAGES[x], f'al#{x}') for x in CHOICES if x != 'all']
+    choices = [b(('✅ ' if x in on else '') + LANGUAGES[x], f'al#{x}') for x in MAIN]
     rows = [[b(('✅ ' if 'all' in on else '') + 'All New Movies', 'al#all')],
-            *(choices[i:i + 2] for i in range(0, len(choices), 2))]
+            *(choices[i:i + 2] for i in range(0, len(choices), 2)),
+            [b(('✅ ' if 'other' in on else '') + '🌍 Other Languages', 'al#other')]]
     text = ui.bold('🔔 MY ALERTS\n\nNever miss a new movie! 🍿\nI message you here when one is added.\n\n'
-                   '<blockquote>👇 Tap a language to turn it on or off.\n✅ means it is on.</blockquote>')
+                   '<blockquote>👇 Tap a language to turn it on or off.\n✅ means it is on.</blockquote>\n🌍 Other Languages: Korean, Chinese, Indonesian and more.')
     waiting = await temp.WAITS.of(user.id) if temp.WAITS else []
     if waiting:
         text += ui.bold('\n⏳ Movies you wait for\nTap one to stop waiting for it.')
