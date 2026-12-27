@@ -153,7 +153,6 @@ async def banner(title, year, body=None):
 
 
 def _fan(name, seat, level, movies, friends, title):
-    """`level`, `movies` and `friends` can be '?' on a closed card."""
     image = Image.open(PICTURES / 'fan.jpg').convert('RGB')
     draw = ImageDraw.Draw(image)
     draw.text((110, 170), 'MASTER 4.0', font=_font(84), fill=PALE, anchor='ls')
@@ -168,7 +167,7 @@ def _fan(name, seat, level, movies, friends, title):
     draw.text((middle, 760), str(level), font=_font(440), fill='white', anchor='ms')
     for n in range(5):
         x = middle + (n - 2) * 92
-        draw.ellipse((x - 28, 862, x + 28, 918), fill=PALE if level != '?' and n < level else '#3d5f88')
+        draw.ellipse((x - 28, 862, x + 28, 918), fill=PALE if n < level else '#3d5f88')
     draw.text((middle, 1070), f'SEAT {seat}', font=_fit(f'SEAT {seat}', 84, 560), fill=PALE, anchor='ms')
     return _jpeg(image)
 

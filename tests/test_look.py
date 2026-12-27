@@ -11,7 +11,6 @@ import time
 import unicodedata
 from datetime import datetime
 from types import SimpleNamespace as N
-from urllib.parse import parse_qs, urlparse
 import pytest
 
 URI = os.environ.get('MONGO_TEST_URI', '')
@@ -46,7 +45,7 @@ class Bot:
     """What Pyrogram does in these tests. `calls` holds everything, from here and from the HTTP Bot API."""
     def __init__(self):
         self.calls, self.n, self.members, self.blocked, self.api_works, self.refuse_links = [], 100, {CHANNEL: set()}, set(), True, False
-        self.loop, self.executor, self.no_effects = LOOP, None, False
+        self.loop, self.executor, self.inline = LOOP, None, True
         self.me, self.parse_mode = N(username='Master_Test_bot'), enums.ParseMode.DEFAULT
 
     def note(self, method, **fields):
@@ -59,13 +58,13 @@ class Bot:
     async def api(self, request):
         assert request.match_info['token'] == '1:secret'
         form = await request.post()
+        if request.match_info['method'] == 'getMe':
+            return web.json_response({'ok': True, 'result': {'supports_inline_queries': self.inline}})
         if request.match_info['method'] == 'answerInlineQuery':
             self.shared = json.loads(form['results'])
             return web.json_response({'ok': self.api_works, 'result': True, 'description': 'no'})
         if not self.api_works:
             return web.json_response({'ok': False, 'description': 'Bad Request'}, status=400)
-        if self.no_effects and 'message_effect_id' in form:
-            return web.json_response({'ok': False, 'description': 'Bad Request: EFFECT_ID_INVALID'}, status=400)
         fields = {k: v for k, v in form.items() if k != 'photo' or isinstance(v, str)}
         media = json.loads(fields['media']) if 'media' in fields else {}
         rows = json.loads(fields['reply_markup'])['inline_keyboard']
@@ -85,7 +84,7 @@ class Bot:
             assert len(re.findall(f'<{tag}[ >]', text)) == text.count(f'</{tag}>'), text
         assert not fields.get('media') or media['media'] in ('attach://photo', 'known')
         made = self.note(request.match_info['method'], chat=int(fields['chat_id']), text=text, rows=rows, picture=body or media.get('media') or fields.get('photo'),
-                         party=fields.get('message_effect_id'), edits=int(fields.get('message_id', 0)), reply=json.loads(fields.get('reply_parameters', '{}')).get('message_id'))
+                         edits=int(fields.get('message_id', 0)), reply=json.loads(fields.get('reply_parameters', '{}')).get('message_id'))
         return web.json_response({'ok': True, 'result': {'message_id': made.id, 'photo': [{'file_id': 'known'}] if body or self.calls[-1].picture else None}})
 
     async def send_message(self, chat_id, text, **more):
@@ -731,7 +730,7 @@ def test_fan_card():
         server = TestServer(site)
         await server.start_server()
         old, ui.API = ui.API, str(server.make_url('')).rstrip('/')
-        ui._state.update(session=None, off_until=0, no_party=False)
+        ui._state.update(session=None, off_until=0, inline=None)
         await asyncio.sleep(.2)  # What the test before this one still writes
         for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):
             await rows.delete_many({})
@@ -744,37 +743,20 @@ def test_fan_card():
         fans.draw.fan = spy
         class Ask:
             def __init__(self, who):
-                self.id, self.query, self.from_user, self.plain = 7, fans.SHARES[0], bot.user(who), None
+                self.id, self.query, self.from_user, self.plain = 7, fans.SHARE, bot.user(who), None
             async def answer(self, **fields):
                 self.plain = fields
         try:
             await bot.write(ANU, '/start')
-            # The first time, the card is closed. It is the same picture for everyone.
-            call, = find(await bot.press(ANU, 'card'), 'editMessageMedia')
-            assert 'Your card is closed' in call.text and words(call) == [['🎁 Open My Card'], ['‹ Back']] and 'Thief' not in call.text and draws[-1][0] == 'WHO ARE YOU?' and not call.party
-            count = len(draws)
-            assert 'Your card is closed' in find(await bot.write(45, '/mycard'), 'sendPhoto')[0].text and len(draws) == count
-            await fans.fans.delete_many({'_id': 45})
-            await chat.db.bot_seats.delete_many({})
-            await bot.press(ANU, 'card')
-            # Opened: a new message with confetti, and the closed one goes away. Two quick taps are one.
-            bot.calls.clear()
-            tapped = N(id=50, chat=N(id=ANU))
-            await asyncio.gather(*(fans.open_closed(bot, bot.user(ANU), tapped) for _ in range(2)))
-            call, = find(bot.calls, 'sendPhoto')
-            assert call.party == ui.CONFETTI and [c.gone for c in find(bot.calls, 'delete')] == [50]
+            call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
             assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0, 'POPCORN THIEF') and 'You are: Popcorn Thief' in call.text and 'Level 2 has a secret name' in call.text and 'Seat Kicker' not in call.text
-            assert words(call) == [['📤 Invite Your Friends'], ['‹ Back']] and button(call, 'Invite')['style'] == 'success'
-            link = parse_qs(urlparse(button(call, 'Invite')['url']).query)  # Telegram's own window, with the seat and not the person's Telegram number
-            assert button(call, 'Invite')['url'].startswith('https://t.me/share/url?') and link['url'] == ['https://t.me/Master_Test_bot?start=fan_4'] and 'I am a Popcorn Thief' in link['text'][0] and fans.GRP_LNK in link['text'][0]
-            call, = find(await bot.press(ANU, 'opencard#'), 'editMessageMedia')  # An older closed card: no second party
-            assert 'You are: Popcorn Thief' in call.text and not find(bot.calls, 'delete')
+            assert words(call) == [['📤 Share My Card'], ['‹ Back']] and button(call, 'Share')['switch_inline_query'] == fans.SHARE and button(call, 'Share')['style'] == 'success'
             # Opened again, nothing changed: it is not drawn again. The button on the start page changes the message in its place.
             count = len(draws)
             assert find(await bot.write(ANU, '/mycard'), 'sendPhoto')[0].picture == 'known' and len(draws) == count
             call, = find(await bot.press(ANU, 'card'), 'editMessageMedia')
             assert call.picture == 'known' and len(draws) == count and words(call)[1] == ['‹ Back'] and not any(x.startswith('~') for x in ui._sent)
-            # The share button of older cards: the picture, and a link that has the seat and not the person's Telegram number
+            # Sharing: the picture, and a link that has the seat and not the person's Telegram number
             await inline.answer(bot, Ask(ANU))
             result, = bot.shared
             keys = result['reply_markup']['inline_keyboard']
@@ -789,22 +771,11 @@ def test_fan_card():
             # A new friend gets one message, and counts once
             calls = await bot.write(BEN, '/start fan_4')
             call, = find(calls, 'sendPhoto')
-            assert 'Welcome, Ben!' in call.text and words(call) == [['🎁 Open My Card'], ['‹ Back']]
-            assert not [c for c in calls if getattr(c, 'chat', None) == ANU]
-            calls = await bot.press(BEN, 'opencard#new')
-            call, = find(calls, 'sendPhoto')
-            assert call.party and 'Welcome, Ben!' in call.text and 'Now write a movie name' in call.text and words(call)[:2] == [['📤 Invite Your Friends'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
-            assert not [c for c in calls if getattr(c, 'chat', None) == ANU]  # Nothing is sent to the friend who shared
+            assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Share My Card'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
+            assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
             call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
             assert 'YOUR MYSTERIOUS CARD' in call.text
-            call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card. It is closed again, because of the new name
-            assert 'Ben joined with your card!' in call.text and 'Seat Kicker' not in call.text and words(call)[0] == ['🎁 Open My New Name'] and draws[-1][2] == '?'
-            await inline.answer(bot, Ask(ANU))
-            assert 'Popcorn Thief' in bot.shared[0]['caption']  # Sharing does not tell the new name
-            bot.no_effects = True  # Telegram does not want confetti: the card comes without it
-            call, = find(await bot.press(ANU, 'opencard#'), 'sendPhoto')
-            assert not call.party and ui._state['no_party']
-            bot.no_effects, ui._state['no_party'] = False, False
+            call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card, with the news
             assert 'Ben joined with your card!' in call.text and 'You are: Seat Kicker' in call.text and 'Secret name opened' in call.text and draws[-1][2:5] == (2, 0, 1)
             call, = find(await bot.write(ANU, '/start fan_4'), 'sendPhoto')  # Their own link
             assert 'joined' not in call.text and draws[-1][4] == 1
@@ -817,13 +788,10 @@ def test_fan_card():
                 assert find(await bot.write(47, f'/start {bad}'), 'sendPhoto')
             await asyncio.gather(*(fans.invited(bot.user(i), '4') for i in (44, 45, 46, 46)))
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
-            assert 'and 2 more friends joined' in call.text and 'Boss' not in call.text
-            call, = find(await bot.press(ANU, 'opencard#'), 'sendPhoto')
-            assert call.party and 'and 2 more friends joined' in call.text and 'You are: Cinema Boss' in call.text and 'secret name.' not in call.text and draws[-1][2:5] == (5, 0, 4)
+            assert 'and 2 more friends joined' in call.text and 'You are: Cinema Boss' in call.text and 'secret name.' not in call.text and draws[-1][2:5] == (5, 0, 4)
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
             assert 'boss of the cinema' in call.text and 'joined' not in call.text
             await bot.write(44, '/mycard')
-            await bot.press(44, 'opencard#')
             assert draws[-1][0] == 'MOVIE FAN'  # The font does not have these letters
             # Movies: two files of one film count once
             for i, name in enumerate(('Sintel 2010 1080p English mkv', 'Sintel 2010 720p Tamil mkv', 'Tears of Steel 2012 720p mkv')):
@@ -831,16 +799,20 @@ def test_fan_card():
             await asyncio.sleep(.1)
             await bot.write(ANU, '/mycard')
             assert draws[-1][3] == 2
-            bot.api_works = False  # Plain buttons work too
+            # Inline Mode is off: a link is shared
+            ui._state['inline'], bot.inline = None, False
+            call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
+            assert 'start%3Dfan_4' in button(call, 'Share')['url']
+            bot.api_works, ui._state['inline'] = False, True  # Plain buttons work too
             call, = find(await bot.write(ANU, '/mycard'), 'plain photo')
-            assert 'start%3Dfan_4' in button(call, 'Invite').url
+            assert button(call, 'Share').switch_inline_query == fans.SHARE
         finally:
             fans.draw.fan = real
             for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):
                 await rows.delete_many({})
             await ui._state['session'].close()
             ui.API = old
-            ui._state.update(session=None, off_until=0)
+            ui._state.update(session=None, off_until=0, inline=None)
             await server.close()
     LOOP.run_until_complete(check())
 

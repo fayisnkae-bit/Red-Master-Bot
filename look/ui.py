@@ -260,24 +260,15 @@ async def _for_pyrogram(photo):
     return source
 
 
-async def send(client, chat_id, text, rows=None, photo=None, reply_to=None, party=False):
-    """Send a message. `party`: with confetti, only in a person's own chat with the bot. The answer has `id`, `chat_id` and `photo`, Telegram's id of the picture. Errors such as UserIsBlocked come from Pyrogram."""
+async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
+    """Send a message. The answer has `id`, `chat_id` and `photo`, Telegram's id of the picture. Errors such as UserIsBlocked come from Pyrogram."""
     fields = {'chat_id': str(chat_id), 'parse_mode': 'HTML', 'reply_markup': _keyboard(rows)}
     if reply_to:
         fields['reply_parameters'] = {'message_id': reply_to, 'allow_sending_without_reply': True}
     text = strong(text)
-    if party and not _state['no_party']:
-        fields['message_effect_id'] = CONFETTI
     try:
         if photo:
-            try:
-                result = await _with_picture('sendPhoto', {**fields, 'caption': text}, photo)
-            except Refused as e:
-                if 'message_effect_id' not in fields or 'effect' not in str(e).lower():
-                    raise
-                _state['no_party'] = True
-                del fields['message_effect_id']
-                result = await _with_picture('sendPhoto', {**fields, 'caption': text}, photo)
+            result = await _with_picture('sendPhoto', {**fields, 'caption': text}, photo)
         else:
             result = await _call('sendMessage', {**fields, 'text': text, 'link_preview_options': {'is_disabled': True}})
         return SimpleNamespace(id=result['message_id'], chat_id=chat_id, photo=result['photo'][-1]['file_id'] if result.get('photo') else None)

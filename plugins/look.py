@@ -159,12 +159,6 @@ async def open_card(client, query):
     await fans.show(client, query.from_user, message=query.message)
 
 
-@Client.on_callback_query(filters.regex(r'^opencard#'))
-async def open_closed_card(client, query):
-    ui.soon(query.answer())
-    await fans.open_closed(client, query.from_user, query.message, new=query.data.endswith('new'))
-
-
 @Client.on_callback_query(filters.regex(r'^nl#'))
 async def list_languages(client, query):
     if await listed(query):
