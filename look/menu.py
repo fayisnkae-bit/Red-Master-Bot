@@ -16,7 +16,7 @@ START = ('start', bold("🧐 Check If I'm Alive"))
 SEARCH = ('search', bold('🔍 Search Movies And Series'))
 STATUS = ('status', bold('📊 Total Files And Users'))
 MY_LIST = ('mylist', bold('📁 My Saved Movies'))
-FAN_CARD = ('mycard', bold('🔮 My Mysterious Card'))
+FAN_CARD = ('mycard', bold('🕵️ Take Your Mysterious Card 🎁'))
 
 # People see this before they press Start. At most 512 letters, and a bold letter counts as two.
 DESCRIPTION = bold('''📺 Your cinema files are here 🍿

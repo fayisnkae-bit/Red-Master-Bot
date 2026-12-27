@@ -299,7 +299,7 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🔮 My Mysterious Card ✨'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🕵️ Take Your Mysterious Card 🎁'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
         assert button(call, 'Mysterious')['style'] == button(call, 'Search')['style'] == 'primary'
         site_call = find(await bot.write(BOSS, '/website'), 'sendMessage')[0]  # The website is in the menu
         assert button(site_call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(site_call, 'Open Movie')['style'] == 'danger'
@@ -570,7 +570,7 @@ async def everything():
         bot.api_works = False
         ui._sent.clear()
         call = find(await bot.write(ANU, '/start'), 'plain photo')[0]
-        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🔮 My Mysterious Card ✨' and call.rows[1][0].text == '🔍 Search Movies'
+        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🕵️ Take Your Mysterious Card 🎁' and call.rows[1][0].text == '🔍 Search Movies'
         assert (await bot.write(ANU, 'sintel'))[0].method == 'plain photo' and button(bot.calls[0], '1080p · Tamil').callback_data == 'file#a2'
         bot.api_works = True
 
