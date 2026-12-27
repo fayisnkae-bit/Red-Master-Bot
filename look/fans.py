@@ -3,6 +3,7 @@ import logging
 import unicodedata
 from types import SimpleNamespace
 from urllib.parse import quote
+from pyrogram.errors import BadRequest
 from pyrogram.types import InlineQueryResultCachedPhoto
 from pymongo import ReturnDocument
 from database.ia_filterdb import db
@@ -12,12 +13,14 @@ from . import draw, ui
 from .files import read
 from .pages import OPEN, bot_link, may_use_app
 from .store import seat
-from .ui import GREEN, RED, b, name_of
+from .ui import GREEN, RED, b, bold, name_of
 
 logger = logging.getLogger(__name__)
 SHARES = 'My Mysterious Card', 'My Fan Card'  # What the share button of some cards in people's chats writes in the other chat
 NAMES = (('Popcorn Thief', '🍿'), ('Seat Kicker', '🦵'), ('Loud Laugher', '😂'), ('Movie Star', '😎'), ('Cinema Boss', '👑'))  # One for each level
 TOP = len(NAMES)
+# Telegram puts the link above these words. It sends them as plain text, so the letters themselves are bold.
+INVITE = bold('🍿 MOVIE NIGHT? 🎬\n\n🎟 Your free movie card is waiting\n🔍 Write a movie name, get your file\n👆 Tap the link and press START')
 fans = db.bot_fans
 
 
@@ -68,6 +71,10 @@ def words(friends, news, movies=0):
                    '<blockquote>1. Tap Invite Your Friends\n2. Your friend opens the bot with your link\n3. You go up one level!</blockquote>')
 
 
+def invite_link(number, text):
+    return f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote(text)}"
+
+
 async def show(client, user, new=False, message=None):
     """Send the card to its owner, or put it in place of `message`. `new`: this person just came with a friend's card."""
     number = await seat(db, 'cards', user.id)
@@ -78,15 +85,23 @@ async def show(client, user, new=False, message=None):
     if fan.get('file') and fan.get('look') == look:
         ui._sent[look] = fan['file']  # The card did not change, so it is not drawn and uploaded again
     # Telegram's own list of chats, and then the normal send arrow
-    share = b('📤 Invite Your Friends', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🎟 Get your own free Movie Fan Card')}")
+    share = b('📤 Invite Your Friends', style=GREEN, url=invite_link(number, INVITE))
     if new:
         text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nInvite a friend to get a better name! 😄\n\n✍️ Now write a movie name.'
         rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
         text, rows = words(friends, fan.get('news', []), movies), [[share], [b('‹ Back', 'start')]]
     picture = look, lambda: draw.fan(*card)
+
+    async def put():
+        return await ui.edit(client, message, text, rows, picture) if message else (await ui.send(client, user.id, text, rows, picture)).photo
     try:
-        file = await ui.edit(client, message, text, rows, picture) if message else (await ui.send(client, user.id, text, rows, picture)).photo
+        try:
+            file = await put()
+        except BadRequest as e:  # Bold letters make the button's link long. The card must come also when Telegram does not take it.
+            logger.warning(f'The card is sent again with a short invite: {type(e).__name__}')
+            share['url'] = invite_link(number, '🎟 Get your own free Movie Fan Card')
+            file = await put()
     finally:
         ui._sent.pop(look, None)
     if file:

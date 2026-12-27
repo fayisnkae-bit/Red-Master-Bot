@@ -11,6 +11,8 @@ import time
 import unicodedata
 from datetime import datetime
 from types import SimpleNamespace as N
+from urllib.parse import parse_qs, urlparse
+from pyrogram.errors import BadRequest
 import pytest
 
 URI = os.environ.get('MONGO_TEST_URI', '')
@@ -749,6 +751,8 @@ def test_fan_card():
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
             assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0, 'POPCORN THIEF') and 'You are: Popcorn Thief' in call.text and 'Level 2 has a secret name' in call.text and 'Seat Kicker' not in call.text
             assert words(call) == [['📤 Invite Your Friends'], ['‹ Back']] and button(call, 'Invite')['url'].startswith('https://t.me/share/url?') and 'start%3Dfan_4' in button(call, 'Invite')['url'] and button(call, 'Invite')['style'] == 'success'
+            words_sent = parse_qs(urlparse(button(call, 'Invite')['url']).query)['text'][0]
+            assert 'MOVIE NIGHT?' in unicodedata.normalize('NFKC', words_sent) and 't.me' not in words_sent and len(button(call, 'Invite')['url']) < 1500
             # Opened again, nothing changed: it is not drawn again. The button on the start page changes the message in its place.
             count = len(draws)
             assert 'YOUR MOVIE FAN CARD' in find(await bot.press(ANU, 'opencard#'), 'editMessageMedia')[0].text  # A closed card from the time when there were closed cards
@@ -801,6 +805,17 @@ def test_fan_card():
             bot.api_works = False  # Plain buttons work too
             call, = find(await bot.write(ANU, '/mycard'), 'plain photo')
             assert 'start%3Dfan_4' in button(call, 'Invite').url
+            real_send, tries = ui.send, []  # Telegram does not take the long link: the card comes with a short one
+            async def refuse(client, chat, text, rows, picture):
+                tries.append(rows[0][0]['url'])
+                if len(tries) == 1:
+                    raise BadRequest('BUTTON_URL_INVALID')
+                return await real_send(client, chat, text, rows, picture)
+            ui.send = refuse
+            try:
+                assert find(await bot.write(ANU, '/mycard'), 'plain photo') and len(tries) == 2 and len(tries[1]) < 250
+            finally:
+                ui.send = real_send
         finally:
             fans.draw.fan = real
             for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):
