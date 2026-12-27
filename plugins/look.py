@@ -156,7 +156,7 @@ async def my_card(client, message):
 @Client.on_callback_query(filters.regex(r'^(card$|opencard#)'))  # opencard: closed cards that are still in people's chats
 async def open_card(client, query):
     ui.soon(query.answer())
-    await fans.show(client, query.from_user, message=query.message)
+    await fans.surprise(client, query.from_user, query.message)
 
 
 @Client.on_callback_query(filters.regex(r'^nl#'))

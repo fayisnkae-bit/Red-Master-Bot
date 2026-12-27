@@ -47,7 +47,7 @@ class Bot:
     """What Pyrogram does in these tests. `calls` holds everything, from here and from the HTTP Bot API."""
     def __init__(self):
         self.calls, self.n, self.members, self.blocked, self.api_works, self.refuse_links = [], 100, {CHANNEL: set()}, set(), True, False
-        self.loop, self.executor = LOOP, None
+        self.loop, self.executor, self.no_effects = LOOP, None, False
         self.me, self.parse_mode = N(username='Master_Test_bot'), enums.ParseMode.DEFAULT
 
     def note(self, method, **fields):
@@ -65,6 +65,8 @@ class Bot:
             return web.json_response({'ok': self.api_works, 'result': True, 'description': 'no'})
         if not self.api_works:
             return web.json_response({'ok': False, 'description': 'Bad Request'}, status=400)
+        if self.no_effects and 'message_effect_id' in form:
+            return web.json_response({'ok': False, 'description': 'Bad Request: EFFECT_ID_INVALID'}, status=400)
         fields = {k: v for k, v in form.items() if k != 'photo' or isinstance(v, str)}
         media = json.loads(fields['media']) if 'media' in fields else {}
         rows = json.loads(fields['reply_markup'])['inline_keyboard']
@@ -84,7 +86,7 @@ class Bot:
             assert len(re.findall(f'<{tag}[ >]', text)) == text.count(f'</{tag}>'), text
         assert not fields.get('media') or media['media'] in ('attach://photo', 'known')
         made = self.note(request.match_info['method'], chat=int(fields['chat_id']), text=text, rows=rows, picture=body or media.get('media') or fields.get('photo'),
-                         edits=int(fields.get('message_id', 0)), reply=json.loads(fields.get('reply_parameters', '{}')).get('message_id'))
+                         party=fields.get('message_effect_id'), edits=int(fields.get('message_id', 0)), reply=json.loads(fields.get('reply_parameters', '{}')).get('message_id'))
         return web.json_response({'ok': True, 'result': {'message_id': made.id, 'photo': [{'file_id': 'known'}] if body or self.calls[-1].picture else None}})
 
     async def send_message(self, chat_id, text, **more):
@@ -730,7 +732,7 @@ def test_fan_card():
         server = TestServer(site)
         await server.start_server()
         old, ui.API = ui.API, str(server.make_url('')).rstrip('/')
-        ui._state.update(session=None, off_until=0)
+        ui._state.update(session=None, off_until=0, no_party=False)
         await asyncio.sleep(.2)  # What the test before this one still writes
         for rows in (chat.db.bot_fans, chat.db.bot_seats, people.col):
             await rows.delete_many({})
@@ -753,11 +755,18 @@ def test_fan_card():
             assert words(call) == [['📤 Invite Your Friends'], ['‹ Back']] and button(call, 'Invite')['url'].startswith('https://t.me/share/url?') and 'start%3Dfan_4' in button(call, 'Invite')['url'] and button(call, 'Invite')['style'] == 'success'
             words_sent = parse_qs(urlparse(button(call, 'Invite')['url']).query)['text'][0]
             assert 'MOVIE NIGHT?' in unicodedata.normalize('NFKC', words_sent) and 't.me' not in words_sent and len(button(call, 'Invite')['url']) < 1500
-            # Opened again, nothing changed: it is not drawn again. The button on the start page changes the message in its place.
+            # Opened again, nothing changed: it is not drawn again. The button on the start page: a new message with confetti, and the start page goes away.
             count = len(draws)
-            assert 'YOUR MOVIE FAN CARD' in find(await bot.press(ANU, 'opencard#'), 'editMessageMedia')[0].text  # A closed card from the time when there were closed cards
+            assert 'YOUR MYSTERIOUS CARD' in find(await bot.press(ANU, 'opencard#'), 'sendPhoto')[0].text  # A closed card from the time when there were closed cards
             assert find(await bot.write(ANU, '/mycard'), 'sendPhoto')[0].picture == 'known' and len(draws) == count
-            call, = find(await bot.press(ANU, 'card'), 'editMessageMedia')
+            call, = find(await bot.press(ANU, 'card'), 'sendPhoto')
+            assert call.party == ui.CONFETTI and len(find(bot.calls, 'delete')) == 1
+            bot.calls.clear()  # Two quick taps are one
+            await asyncio.gather(*(fans.surprise(bot, bot.user(ANU), N(id=50, chat=N(id=ANU))) for _ in range(2)))
+            assert len(find(bot.calls, 'sendPhoto')) == 1 and [c.gone for c in find(bot.calls, 'delete')] == [50]
+            bot.no_effects = True  # Telegram does not want confetti: the card comes without it
+            assert not find(await bot.press(ANU, 'card'), 'sendPhoto')[0].party and ui._state['no_party']
+            bot.no_effects, ui._state['no_party'] = False, False
             assert call.picture == 'known' and len(draws) == count and words(call)[1] == ['‹ Back'] and not any(x.startswith('~') for x in ui._sent)
             # Sharing: the picture, and a link that has the seat and not the person's Telegram number
             await inline.answer(bot, Ask(ANU))
@@ -777,7 +786,7 @@ def test_fan_card():
             assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Invite Your Friends'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
             assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
             call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
-            assert 'YOUR MOVIE FAN CARD' in call.text
+            assert 'YOUR MYSTERIOUS CARD' in call.text
             call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card, with the news
             assert 'Ben joined with your card!' in call.text and 'You are: Seat Kicker' in call.text and 'Secret name opened' in call.text and draws[-1][2:5] == (2, 0, 1)
             call, = find(await bot.write(ANU, '/start fan_4'), 'sendPhoto')  # Their own link
@@ -806,11 +815,11 @@ def test_fan_card():
             call, = find(await bot.write(ANU, '/mycard'), 'plain photo')
             assert 'start%3Dfan_4' in button(call, 'Invite').url
             real_send, tries = ui.send, []  # Telegram does not take the long link: the card comes with a short one
-            async def refuse(client, chat, text, rows, picture):
+            async def refuse(client, chat, text, rows, picture, party):
                 tries.append(rows[0][0]['url'])
                 if len(tries) == 1:
                     raise BadRequest('BUTTON_URL_INVALID')
-                return await real_send(client, chat, text, rows, picture)
+                return await real_send(client, chat, text, rows, picture, party=party)
             ui.send = refuse
             try:
                 assert find(await bot.write(ANU, '/mycard'), 'plain photo') and len(tries) == 2 and len(tries[1]) < 250
