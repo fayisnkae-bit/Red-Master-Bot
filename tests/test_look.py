@@ -749,7 +749,7 @@ def test_fan_card():
         try:
             await bot.write(ANU, '/start')
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
-            assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0) and 'Level 2 needs 1 more friend' in call.text
+            assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0, 'POPCORN THIEF') and 'You are: Popcorn Thief' in call.text and 'Level 2 has a secret name' in call.text and 'Seat Kicker' not in call.text
             assert words(call) == [['📤 Share My Card'], ['‹ Back']] and button(call, 'Share')['switch_inline_query'] == fans.SHARE and button(call, 'Share')['style'] == 'success'
             # Opened again, nothing changed: it is not drawn again. The button on the start page changes the message in its place.
             count = len(draws)
@@ -760,7 +760,7 @@ def test_fan_card():
             await inline.answer(bot, Ask(ANU))
             result, = bot.shared
             keys = result['reply_markup']['inline_keyboard']
-            assert result['photo_file_id'] == 'known' and 'Anu &lt;3 is a Movie Fan' in result['caption'] and [k[0]['text'] for k in keys] == ['🎟 Get Your Own Card', '🎬 Join Movie Group']
+            assert result['photo_file_id'] == 'known' and 'Anu &lt;3 is a Popcorn Thief!' in result['caption'] and [k[0]['text'] for k in keys] == ['🎟 Get Your Own Card', '🎬 Join Movie Group']
             assert keys[0][0]['url'].endswith('?start=fan_4') and str(ANU) not in json.dumps(result)
             bot.api_works = False
             await inline.answer(bot, ask := Ask(ANU))
@@ -774,9 +774,9 @@ def test_fan_card():
             assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Share My Card'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
             assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
             call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
-            assert 'Your Movie Fan Card' in call.text
+            assert 'YOUR MOVIE FAN CARD' in call.text
             call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card, with the news
-            assert 'Ben joined with your card.' in call.text and 'You are now Level 2! 🎉' in call.text and draws[-1][2:] == (2, 0, 1)
+            assert 'Ben joined with your card!' in call.text and 'You are: Seat Kicker' in call.text and 'Secret name opened' in call.text and draws[-1][2:5] == (2, 0, 1)
             call, = find(await bot.write(ANU, '/start fan_4'), 'sendPhoto')  # Their own link
             assert 'joined' not in call.text and draws[-1][4] == 1
             assert (await fans.fans.find_one({'_id': ANU}))['friends'] == [BEN] and not (await fans.fans.find_one({'_id': BEN})).get('friends')
@@ -788,9 +788,9 @@ def test_fan_card():
                 assert find(await bot.write(47, f'/start {bad}'), 'sendPhoto')
             await asyncio.gather(*(fans.invited(bot.user(i), '4') for i in (44, 45, 46, 46)))
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
-            assert 'and 2 more friends joined' in call.text and 'You are now Level 5! 🎉' in call.text and draws[-1][2:] == (5, 0, 4)
+            assert 'and 2 more friends joined' in call.text and 'You are: Cinema Boss' in call.text and 'secret name.' not in call.text and draws[-1][2:5] == (5, 0, 4)
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
-            assert 'highest level' in call.text and 'joined' not in call.text
+            assert 'boss of the cinema' in call.text and 'joined' not in call.text
             await bot.write(44, '/mycard')
             assert draws[-1][0] == 'MOVIE FAN'  # The font does not have these letters
             # Movies: two files of one film count once
