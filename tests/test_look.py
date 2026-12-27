@@ -299,7 +299,7 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🎟 My Fan Card'], ['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
         assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
         assert button(call, 'Help')['style'] == button(call, 'Add To Group')['style'] == 'danger'
         # Start is one message. The button some people still have under the typing box keeps working.
@@ -568,7 +568,7 @@ async def everything():
         bot.api_works = False
         ui._sent.clear()
         call = find(await bot.write(ANU, '/start'), 'plain photo')[0]
-        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🔍 Search Movies'
+        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🎟 My Fan Card' and call.rows[1][0].text == '🔍 Search Movies'
         assert (await bot.write(ANU, 'sintel'))[0].method == 'plain photo' and button(bot.calls[0], '1080p · Tamil').callback_data == 'file#a2'
         bot.api_works = True
 
@@ -749,6 +749,11 @@ def test_fan_card():
             call, = find(await bot.write(ANU, '/mycard'), 'sendPhoto')
             assert draws[-1] == ('ANU 3', 'M4', 1, 0, 0) and 'Level 2 needs 1 more friend' in call.text
             assert words(call) == [['📤 Share My Card'], ['‹ Back']] and button(call, 'Share')['switch_inline_query'] == fans.SHARE and button(call, 'Share')['style'] == 'success'
+            # Opened again, nothing changed: it is not drawn again. The button on the start page changes the message in its place.
+            count = len(draws)
+            assert find(await bot.write(ANU, '/mycard'), 'sendPhoto')[0].picture == 'known' and len(draws) == count
+            call, = find(await bot.press(ANU, 'card'), 'editMessageMedia')
+            assert call.picture == 'known' and len(draws) == count and words(call)[1] == ['‹ Back'] and not any(x.startswith('~') for x in ui._sent)
             # Sharing: the picture, and a link that has the seat and not the person's Telegram number
             await inline.answer(bot, Ask(ANU))
             result, = bot.shared

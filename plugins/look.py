@@ -153,6 +153,12 @@ async def my_card(client, message):
     await fans.show(client, message.from_user)
 
 
+@Client.on_callback_query(filters.regex(r'^card$'))
+async def open_card(client, query):
+    ui.soon(query.answer())
+    await fans.show(client, query.from_user, message=query.message)
+
+
 @Client.on_callback_query(filters.regex(r'^nl#'))
 async def list_languages(client, query):
     if await listed(query):

@@ -28,6 +28,7 @@ def home(user):
     return 'welcome', (f"{bold('🎟 YOUR MOVIE TICKET')}\n\n{bold('👤 Guest:')} {name_of(user)}\n{bold('💺 Seat:')} The best one\n"
                        f"{bold('🕘 Show time:')} Any time you like\n{bold('🍿 Popcorn:')} Bring your own 😄\n\n"
                        f"<blockquote>{START_HOW}</blockquote>"), [
+        [b('🎟 My Fan Card', 'card')],
         [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else [],
         [b('🔍 Search Movies', 'find')] + ([b('🆕 New Movies', 'new#0#')] if listed else []),
         [b('🔔 My Alerts', 'al'), b('📁 My Saved Movies', 'mine#0#')] if listed else [],

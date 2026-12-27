@@ -236,12 +236,14 @@ async def _with_picture(method, fields, photo, media=None):
         except Refused as e:
             if file_id and 'file' in str(e):
                 _sent.pop(name, None)
-                _save(name, None)
+                if not name.startswith('~'):
+                    _save(name, None)
                 continue
             raise
         if name and isinstance(result, dict) and result.get('photo') and not file_id:
             _sent[name] = result['photo'][-1]['file_id']
-            _save(name, _sent[name])
+            if not name.startswith('~'):  # Pictures of one person are remembered with that person
+                _save(name, _sent[name])
         return result
 
 
@@ -301,16 +303,18 @@ async def send_party(chat_id, file_id, caption, rows, secure=False):
 
 
 async def edit(client, message, text, rows=None, photo=None):
-    """Change a message the bot sent. `photo` replaces its picture; without it, the picture stays."""
+    """Change a message the bot sent. `photo` replaces its picture; without it, the picture stays.
+    The answer is Telegram's id of a new picture, if there is one."""
     chat_id = message.chat.id
     has_picture = bool(getattr(message, 'photo', None))
     if photo and not has_picture and not getattr(message, 'text', None):
-        return await send(client, chat_id, text, rows, photo)  # Buttons under a film file: the file must stay
+        return (await send(client, chat_id, text, rows, photo)).photo  # Buttons under a film file: the file must stay
     text = strong(text)
     fields = {'chat_id': str(chat_id), 'message_id': str(message.id), 'reply_markup': _keyboard(rows)}
     try:
         if photo:
-            await _with_picture('editMessageMedia', fields, photo, media={'caption': text, 'parse_mode': 'HTML'})
+            result = await _with_picture('editMessageMedia', fields, photo, media={'caption': text, 'parse_mode': 'HTML'})
+            return result['photo'][-1]['file_id'] if isinstance(result, dict) and result.get('photo') else None
         elif has_picture:
             await _call('editMessageCaption', {**fields, 'caption': text, 'parse_mode': 'HTML'})
         else:

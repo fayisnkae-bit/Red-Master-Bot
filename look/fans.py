@@ -51,7 +51,7 @@ async def invited(user, code):
 
 async def can_share():
     """Whether the bot may put a card into other chats. The owner turns this on in BotFather, as Inline Mode."""
-    if ui._state.get('inline') is None:
+    if not ui._state.get('inline'):  # While it is off, look again each time, so that turning it on needs no restart
         try:
             ui._state['inline'] = bool((await ui._call('getMe', {})).get('supports_inline_queries'))
             logger.info(f"Fan cards are shared {'as a picture' if ui._state['inline'] else 'as a link, because Inline Mode is off'}")
@@ -71,12 +71,15 @@ def words(friends, news):
     return text + (f'Level {now + 1} needs 1 more friend.' if now < TOP else 'You have the highest level! 🏆')
 
 
-async def show(client, user, new=False):
-    """Send the card to its owner. `new`: this person just came with a friend's card."""
+async def show(client, user, new=False, message=None):
+    """Send the card to its owner, or put it in place of `message`. `new`: this person just came with a friend's card."""
     number = await seat(db, 'cards', user.id)
     fan = await fans.find_one_and_update({'_id': user.id}, {'$set': {'seat': number, 'news': []}}, upsert=True, return_document=ReturnDocument.BEFORE) or {}
     friends, movies = len(fan.get('friends', [])), len(fan.get('movies', []))
-    picture = await draw.fan(card_name(user.first_name), f'M{number}', level(friends), movies, friends)
+    card = card_name(user.first_name), f'M{number}', level(friends), movies, friends
+    look = f"~{user.id}:{card}:{(ui._state['store'] or (0, 0))[1]}"
+    if fan.get('file') and fan.get('look') == look:
+        ui._sent[look] = fan['file']  # The card did not change, so it is not drawn and uploaded again
     if await can_share():
         share = b('📤 Share My Card', share=SHARE, style=GREEN)
     else:
@@ -86,9 +89,13 @@ async def show(client, user, new=False):
         rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
         text, rows = words(friends, fan.get('news', [])), [[share], [b('‹ Back', 'start')]]
-    sent = await ui.send(client, user.id, text, rows, (None, picture))
-    if sent.photo:
-        await fans.update_one({'_id': user.id}, {'$set': {'file': sent.photo}})
+    picture = look, lambda: draw.fan(*card)
+    try:
+        file = await ui.edit(client, message, text, rows, picture) if message else (await ui.send(client, user.id, text, rows, picture)).photo
+    finally:
+        ui._sent.pop(look, None)
+    if file:
+        await fans.update_one({'_id': user.id}, {'$set': {'file': file, 'look': look}})
 
 
 async def shared(query):
