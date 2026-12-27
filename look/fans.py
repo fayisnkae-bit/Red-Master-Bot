@@ -93,8 +93,9 @@ async def surprise(client, user, message):
         opening.discard(user.id)
 
 
-async def show(client, user, new=False):
-    """Send the card to its owner, with confetti. `new`: this person just came with a friend's card."""
+async def show(client, user, new=False, link=''):
+    """Send the card to its owner, with confetti. `new`: this person just came with a friend's card.
+    `link`: the seat in the link that they opened. A friend's link also shows the movie group."""
     number = await seat(db, 'cards', user.id)
     fan = await fans.find_one_and_update({'_id': user.id}, {'$set': {'seat': number, 'news': []}}, upsert=True, return_document=ReturnDocument.BEFORE) or {}
     friends, movies = len(fan.get('friends', [])), len(fan.get('movies', []))
@@ -109,7 +110,7 @@ async def show(client, user, new=False):
         text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nInvite a friend to get a better name! 😄\n\n✍️ Now write a movie name.'
         rows = [[share], group, [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
-        text, rows = words(friends, fan.get('news', []), movies), [[share], group, [b('‹ Back', 'start')]]
+        text, rows = words(friends, fan.get('news', []), movies), [[share], group if link and link != str(number) else [], [b('‹ Back', 'start')]]
     picture = look, lambda: draw.fan(*card)
 
     async def put():

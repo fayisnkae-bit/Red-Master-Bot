@@ -66,7 +66,7 @@ async def start(client, message, joined=None, said=''):
     if data == 'card' or data.startswith('fan_'):
         if new and data != 'card':
             await fans.invited(user, data[4:])
-        return await fans.show(client, user, new)
+        return await fans.show(client, user, new, data[4:] if data != 'card' else '')
     if data == 'website':
         await ui.send(client, user.id, *pages.website(user, True))
         return
