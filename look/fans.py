@@ -21,7 +21,7 @@ NAMES = (('Popcorn Thief', '🍿'), ('Seat Kicker', '🦵'), ('Loud Laugher', '�
 TOP = len(NAMES)
 # Telegram puts the link above these words. It sends them as plain text, so the letters themselves are bold.
 INVITE = bold('🍿 MOVIE NIGHT? 🎬\n\n🎟 Your free movie card is waiting\n🔍 Write a movie name, get your file\n👆 Tap the link and press START')
-TYPE = '<blockquote>✍️ Type a movie or series name here to get your file\nFor example: Leo 2008</blockquote>'  # For everyone who comes with a friend's link
+TYPE = '<blockquote>✍️ Type a movie or series name here to get your file\n🎬 For example: Leo 2008</blockquote>'  # For everyone who comes with a friend's link
 fans = db.bot_fans
 
 
