@@ -82,7 +82,7 @@ async def answer(client, message):
         state = chat.ask_state(f'{place.id}-{message.id}', user, temp.APP.title(near[0]))
         state.said = True
         rows = [[b(chat.full_name(temp.APP.title(f), f['year'] or f['info'].get('year')), f"sg#{state.key}#{f['_id']}")] for f in near]
-        return await say('Did you mean one of these?', 'Tap the right movie.', rows + [[b('❌ None Of These', f'sg#{state.key}#')]])
+        return await say('Did you mean one of these?', 'Tap the right movie.', rows + [[b('✕ None Of These', f'sg#{state.key}#')]])
     if not name:
         return await not_heard(client, message)
     # Files that are not in the film list yet, for example a series

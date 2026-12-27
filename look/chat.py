@@ -210,7 +210,7 @@ async def film_view(client, message, user, film, back=''):
     results = await make_results(message.chat, f'{message.chat.id}-{message.id}f', user.id, film_files(film), film=film, back=back)
     text, rows = results.text(mention(user)), await result_rows(message.chat, results)
     if back.startswith('mine#'):
-        rows.insert(-1, [b('❌ Remove From Saved', f"rm#{film['_id']}")])
+        rows.insert(-1, [b('✕ Remove From Saved', f"rm#{film['_id']}")])
     if back:
         await ui.edit(client, message, text, rows, film_photo(film))
     else:
@@ -257,7 +257,7 @@ async def not_found(client, message, text, said=''):
     rows = [[b(full_name(c['title'], c['year']) + (' · ' + ', '.join(LANGUAGES[x] for x in c['langs'][:3]) if c['langs'] else ''),
                f"sg#{asked.key}#{c['id']}")] for c in cards]
     sent = await ui.send(client, message.chat.id, you_said(said) + f'🔍 <b>No film named “{html.escape(asked.title)}”</b>\nDid you mean one of these, {mention(message.from_user)}?',
-                         rows + [[b('❌ None Of These', f'sg#{asked.key}#')]], reply_to=message.id)
+                         rows + [[b('✕ None Of These', f'sg#{asked.key}#')]], reply_to=message.id)
     await tidy(client, message.chat, sent.id, message.id)
     return sent
 
@@ -274,7 +274,7 @@ async def missing_view(asked, who, mine):
         text += f"\n👥 {count} {'person is' if count == 1 else 'people are'} waiting for this film"
     tell = [b('✅ I Will Message You', f'wait#{asked.key}') if mine else b('🔔 Tell Me When Added', f'wait#{asked.key}')]
     return text, [[b('🔍 Check Spelling', url=f'https://www.google.com/search?q={quote_plus(asked.text + " movie")}')],
-                  tell if temp.WAITS else [], [b('❌ Close', f'shut#{asked.key}')]]
+                  tell if temp.WAITS else [], [b('✕ Close', f'shut#{asked.key}')]]
 
 
 async def missing_photo(asked, mine):
@@ -395,7 +395,7 @@ async def alerts_page(user):
     waiting = await temp.WAITS.of(user.id) if temp.WAITS else []
     if waiting:
         text += ui.bold('\n⏳ Movies you wait for\nTap one to stop waiting for it.')
-        rows += [[b(f"❌ {full_name(w['title'], w['year'])}", f"wx#{w['film']}")] for w in waiting]
+        rows += [[b(f"✕ {full_name(w['title'], w['year'])}", f"wx#{w['film']}")] for w in waiting]
     return 'alerts', text, rows + [[b('📁 My Saved Movies', 'mine#0#')], [b('🏠 Home', 'start')]]
 
 

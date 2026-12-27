@@ -11,7 +11,7 @@ from look.ui import mention
 from utils import is_subscribed, temp
 from database.ia_filterdb import get_file_details
 
-REPORT_TEXT = '🚩 Report A Problem'
+REPORT_TEXT = '⚑ Report A Problem'
 FIND_TEXT = '🔍 Write the film name'
 reported = {}
 

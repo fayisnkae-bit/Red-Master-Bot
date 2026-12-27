@@ -160,7 +160,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
             stat = "✅ Connect"
             cb = "connectcb"
         else:
-            stat = "❌ Disconnect"
+            stat = "✕ Disconnect"
             cb = "disconnect"
 
         keyboard = InlineKeyboardMarkup([
@@ -319,7 +319,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                     if IS_VERIFY and not await check_verification(client, query.from_user.id):
                         btn = [[
                             InlineKeyboardButton("✅ Verify", url=await get_token(client, query.from_user.id, f"https://telegram.me/{temp.U_NAME}?start=", file_id)),
-                            InlineKeyboardButton("❓ How To Verify", url=HOW_TO_VERIFY)
+                            InlineKeyboardButton("💡 How To Verify", url=HOW_TO_VERIFY)
                         ]]
                         await client.send_message(
                             chat_id=query.from_user.id,
@@ -364,7 +364,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
         if IS_VERIFY and not await check_verification(client, query.from_user.id):
             btn = [[
                 InlineKeyboardButton("✅ Verify", url=await get_token(client, query.from_user.id, f"https://telegram.me/{temp.U_NAME}?start=", file_id)),
-                InlineKeyboardButton("❓ How To Verify", url=HOW_TO_VERIFY)
+                InlineKeyboardButton("💡 How To Verify", url=HOW_TO_VERIFY)
             ]]
             await client.send_message(
                 chat_id=query.from_user.id,
@@ -438,35 +438,35 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 [
                     InlineKeyboardButton('🔒 Protect Content',
                                          callback_data=f'setgs#file_secure#{settings["file_secure"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["file_secure"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["file_secure"] else '✕ Off',
                                          callback_data=f'setgs#file_secure#{settings["file_secure"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('⭐ IMDb', callback_data=f'setgs#imdb#{settings["imdb"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["imdb"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["imdb"] else '✕ Off',
                                          callback_data=f'setgs#imdb#{settings["imdb"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('✏️ Spell Check',
                                          callback_data=f'setgs#spell_check#{settings["spell_check"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["spell_check"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["spell_check"] else '✕ Off',
                                          callback_data=f'setgs#spell_check#{settings["spell_check"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('👋 Welcome Message', callback_data=f'setgs#welcome#{settings["welcome"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["welcome"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["welcome"] else '✕ Off',
                                          callback_data=f'setgs#welcome#{settings["welcome"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('🗑 Auto Delete',
                                          callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ 10 Minutes' if settings["auto_delete"] else '❌ Off',
+                    InlineKeyboardButton('✅ 10 Minutes' if settings["auto_delete"] else '✕ Off',
                                          callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('🤖 Auto Filter',
                                          callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["auto_ffilter"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["auto_ffilter"] else '✕ Off',
                                          callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{str(grp_id)}')
                 ],
                 [
@@ -478,7 +478,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 [
                     InlineKeyboardButton('🔗 Short Link',
                                          callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["is_shortlink"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["is_shortlink"] else '✕ Off',
                                          callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{str(grp_id)}')
                 ]
             ]
@@ -525,35 +525,35 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 [
                     InlineKeyboardButton('🔒 Protect Content',
                                          callback_data=f'setgs#file_secure#{settings["file_secure"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["file_secure"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["file_secure"] else '✕ Off',
                                          callback_data=f'setgs#file_secure#{settings["file_secure"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('⭐ IMDb', callback_data=f'setgs#imdb#{settings["imdb"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["imdb"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["imdb"] else '✕ Off',
                                          callback_data=f'setgs#imdb#{settings["imdb"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('✏️ Spell Check',
                                          callback_data=f'setgs#spell_check#{settings["spell_check"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["spell_check"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["spell_check"] else '✕ Off',
                                          callback_data=f'setgs#spell_check#{settings["spell_check"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('👋 Welcome Message', callback_data=f'setgs#welcome#{settings["welcome"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["welcome"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["welcome"] else '✕ Off',
                                          callback_data=f'setgs#welcome#{settings["welcome"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('🗑 Auto Delete',
                                          callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ 10 Minutes' if settings["auto_delete"] else '❌ Off',
+                    InlineKeyboardButton('✅ 10 Minutes' if settings["auto_delete"] else '✕ Off',
                                          callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('🤖 Auto Filter',
                                          callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["auto_ffilter"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["auto_ffilter"] else '✕ Off',
                                          callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{str(grp_id)}')
                 ],
                 [
@@ -565,7 +565,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 [
                     InlineKeyboardButton('🔗 Short Link',
                                          callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["is_shortlink"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["is_shortlink"] else '✕ Off',
                                          callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{str(grp_id)}')
                 ]
             ]
@@ -582,7 +582,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
     elif query.data.startswith("show_option"):
         ident, from_user = query.data.split("#")
         btn = [[
-                InlineKeyboardButton("❌ Unavailable", callback_data=f"unavailable#{from_user}"),
+                InlineKeyboardButton("✕ Unavailable", callback_data=f"unavailable#{from_user}"),
                 InlineKeyboardButton("✅ Uploaded", callback_data=f"uploaded#{from_user}")
              ],[
                 InlineKeyboardButton("🟢 Already Available", callback_data=f"already_available#{from_user}")
@@ -601,7 +601,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
     elif query.data.startswith("unavailable"):
         ident, from_user = query.data.split("#")
         btn = [[
-                InlineKeyboardButton("❌ Unavailable", callback_data=f"unalert#{from_user}")
+                InlineKeyboardButton("✕ Unavailable", callback_data=f"unalert#{from_user}")
               ]]
         btn2 = [[
                  InlineKeyboardButton("👁 View Status", url=f"{query.message.link}")
@@ -750,35 +750,35 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 [
                     InlineKeyboardButton('🔒 Protect Content',
                                          callback_data=f'setgs#file_secure#{settings["file_secure"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["file_secure"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["file_secure"] else '✕ Off',
                                          callback_data=f'setgs#file_secure#{settings["file_secure"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('⭐ IMDb', callback_data=f'setgs#imdb#{settings["imdb"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["imdb"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["imdb"] else '✕ Off',
                                          callback_data=f'setgs#imdb#{settings["imdb"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('✏️ Spell Check',
                                          callback_data=f'setgs#spell_check#{settings["spell_check"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["spell_check"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["spell_check"] else '✕ Off',
                                          callback_data=f'setgs#spell_check#{settings["spell_check"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('👋 Welcome Message', callback_data=f'setgs#welcome#{settings["welcome"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["welcome"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["welcome"] else '✕ Off',
                                          callback_data=f'setgs#welcome#{settings["welcome"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('🗑 Auto Delete',
                                          callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ 10 Minutes' if settings["auto_delete"] else '❌ Off',
+                    InlineKeyboardButton('✅ 10 Minutes' if settings["auto_delete"] else '✕ Off',
                                          callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{str(grp_id)}')
                 ],
                 [
                     InlineKeyboardButton('🤖 Auto Filter',
                                          callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["auto_ffilter"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["auto_ffilter"] else '✕ Off',
                                          callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{str(grp_id)}')
                 ],
                 [
@@ -790,7 +790,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 [
                     InlineKeyboardButton('🔗 Short Link',
                                          callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{str(grp_id)}'),
-                    InlineKeyboardButton('✅ On' if settings["is_shortlink"] else '❌ Off',
+                    InlineKeyboardButton('✅ On' if settings["is_shortlink"] else '✕ Off',
                                          callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{str(grp_id)}')
                 ]
             ]

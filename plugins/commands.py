@@ -216,7 +216,7 @@ async def start(client, message, joined=None, said=''):
             if IS_VERIFY and not await check_verification(client, message.from_user.id):
                 btn = [[
                     InlineKeyboardButton("✅ Verify", url=await get_token(client, message.from_user.id, f"https://telegram.me/{temp.U_NAME}?start=", file_id)),
-                    InlineKeyboardButton("❓ How To Verify", url=HOW_TO_VERIFY)
+                    InlineKeyboardButton("💡 How To Verify", url=HOW_TO_VERIFY)
                 ]]
                 await message.reply_text(
                     text="<b>You are not verified!\nKindly verify to continue So that you can get access to unlimited movies until 12 hours from now !</b>",
@@ -240,7 +240,7 @@ async def start(client, message, joined=None, said=''):
     if IS_VERIFY and not await check_verification(client, message.from_user.id):
         btn = [[
             InlineKeyboardButton("✅ Verify", url=await get_token(client, message.from_user.id, f"https://telegram.me/{temp.U_NAME}?start=", file_id)),
-            InlineKeyboardButton("❓ How To Verify", url=HOW_TO_VERIFY)
+            InlineKeyboardButton("💡 How To Verify", url=HOW_TO_VERIFY)
         ]]
         await message.reply_text(
             text="<b>You are not verified!\nKindly verify to continue So that you can get access to unlimited movies until 12 hours from now !</b>",
@@ -370,7 +370,7 @@ async def delete_all_index(bot, message):
                 ],
                 [
                     InlineKeyboardButton(
-                        text="❌ Cancel", callback_data="close_data"
+                        text="✕ Cancel", callback_data="close_data"
                     )
                 ],
             ]
@@ -464,7 +464,7 @@ async def settings(client, message):
                     callback_data=f'setgs#file_secure#{settings["file_secure"]}#{grp_id}',
                 ),
                 InlineKeyboardButton(
-                    '✅ On' if settings["file_secure"] else '❌ Off',
+                    '✅ On' if settings["file_secure"] else '✕ Off',
                     callback_data=f'setgs#file_secure#{settings["file_secure"]}#{grp_id}',
                 ),
             ],
@@ -474,7 +474,7 @@ async def settings(client, message):
                     callback_data=f'setgs#imdb#{settings["imdb"]}#{grp_id}',
                 ),
                 InlineKeyboardButton(
-                    '✅ On' if settings["imdb"] else '❌ Off',
+                    '✅ On' if settings["imdb"] else '✕ Off',
                     callback_data=f'setgs#imdb#{settings["imdb"]}#{grp_id}',
                 ),
             ],
@@ -484,7 +484,7 @@ async def settings(client, message):
                     callback_data=f'setgs#spell_check#{settings["spell_check"]}#{grp_id}',
                 ),
                 InlineKeyboardButton(
-                    '✅ On' if settings["spell_check"] else '❌ Off',
+                    '✅ On' if settings["spell_check"] else '✕ Off',
                     callback_data=f'setgs#spell_check#{settings["spell_check"]}#{grp_id}',
                 ),
             ],
@@ -494,7 +494,7 @@ async def settings(client, message):
                     callback_data=f'setgs#welcome#{settings["welcome"]}#{grp_id}',
                 ),
                 InlineKeyboardButton(
-                    '✅ On' if settings["welcome"] else '❌ Off',
+                    '✅ On' if settings["welcome"] else '✕ Off',
                     callback_data=f'setgs#welcome#{settings["welcome"]}#{grp_id}',
                 ),
             ],
@@ -504,7 +504,7 @@ async def settings(client, message):
                     callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{grp_id}',
                 ),
                 InlineKeyboardButton(
-                    '✅ 10 Minutes' if settings["auto_delete"] else '❌ Off',
+                    '✅ 10 Minutes' if settings["auto_delete"] else '✕ Off',
                     callback_data=f'setgs#auto_delete#{settings["auto_delete"]}#{grp_id}',
                 ),
             ],
@@ -514,7 +514,7 @@ async def settings(client, message):
                     callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{grp_id}',
                 ),
                 InlineKeyboardButton(
-                    '✅ On' if settings["auto_ffilter"] else '❌ Off',
+                    '✅ On' if settings["auto_ffilter"] else '✕ Off',
                     callback_data=f'setgs#auto_ffilter#{settings["auto_ffilter"]}#{grp_id}',
                 ),
             ],
@@ -534,7 +534,7 @@ async def settings(client, message):
                     callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{grp_id}',
                 ),
                 InlineKeyboardButton(
-                    '✅ On' if settings["is_shortlink"] else '❌ Off',
+                    '✅ On' if settings["is_shortlink"] else '✕ Off',
                     callback_data=f'setgs#is_shortlink#{settings["is_shortlink"]}#{grp_id}',
                 ),
             ],
@@ -728,7 +728,7 @@ async def deletemultiplefiles(bot, message):
     btn = [[
        InlineKeyboardButton("✅ Yes, Continue", callback_data=f"killfilesdq#{keyword}")
        ],[
-       InlineKeyboardButton("❌ No, Stop", callback_data="close_data")
+       InlineKeyboardButton("✕ No, Stop", callback_data="close_data")
     ]]
     await message.reply_text(
         text="<b>Are you sure? Do you want to continue?\n\nNote:- This could be a destructive action!</b>",

@@ -294,7 +294,7 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['👥 Movie Group', '🔥 New OTT Movies'], ['❓ Help', '➕ Add To Group']]
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['👥 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
         assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
         assert button(call, 'Help')['style'] == button(call, 'Add To Group')['style'] == 'danger'
         # Start is one message. The button some people still have under the typing box keeps working.
@@ -338,7 +338,7 @@ async def everything():
             return list(bot.calls)
         first = await join(ANU)
         call = find(first, 'sendPhoto')[0]
-        assert 'Good to have you here' in call.text and words(call) == [['🤖 Start The Bot'], ['❓ How To Search', '🔥 New OTT Movies']] and isinstance(call.picture, bytes)
+        assert 'Good to have you here' in call.text and words(call) == [['🤖 Start The Bot'], ['💡 How To Search', '🔥 New OTT Movies']] and isinstance(call.picture, bytes)
         second = await join(BEN)
         assert find(second, 'sendPhoto')[0].picture != call.picture and find(second, 'delete')[0].gone == call.id  # The older welcome goes away
         assert [await seat(db, GROUP, u) for u in (ANU, BEN, 44, ANU)] == [4, 5, 6, 4]
@@ -408,7 +408,7 @@ async def everything():
 
         # 6. Not found
         call = (await bot.write(ANU, 'sintal', GROUP))[0]
-        assert 'No film named “Sintal”' in call.text and words(call) == [['Sintel (2010) · English, Tamil'], ['❌ None Of These']]
+        assert 'No film named “Sintal”' in call.text and words(call) == [['Sintel (2010) · English, Tamil'], ['✕ None Of These']]
         ask, typo = f'{GROUP}-{bot.last.id}', bot.last
         assert (await bot.press(BEN, f"sg#{ask}#{sintel['_id']}", GROUP))[0].text == chat.NOT_YOURS
         calls = await bot.press(ANU, f"sg#{ask}#{sintel['_id']}", GROUP, photo=None, reply_to=typo)
@@ -419,7 +419,7 @@ async def everything():
         assert 'I can message you when it is added' in find(calls, 'sendPhoto')[0].text
         call = (await bot.write(ANU, 'Film X 2026', GROUP))[0]
         ask, asked = f'{GROUP}-{bot.last.id}', bot.last
-        assert call.method == 'sendPhoto' and isinstance(call.picture, bytes) and 'waiting' not in call.text and words(call) == [['🔍 Check Spelling'], ['🔔 Tell Me When Added'], ['❌ Close']]
+        assert call.method == 'sendPhoto' and isinstance(call.picture, bytes) and 'waiting' not in call.text and words(call) == [['🔍 Check Spelling'], ['🔔 Tell Me When Added'], ['✕ Close']]
         assert 'Film+X+2026' in button(call, 'Spelling')['url'] and button(call, 'Tell Me')['style'] == 'success' and button(call, 'Close')['style'] == 'danger'
         calls = await bot.press(ANU, f'wait#{ask}', GROUP, reply_to=asked)
         call = find(calls, 'editMessageMedia')[0]
@@ -522,18 +522,18 @@ async def everything():
 
         # Alerts
         call = find(await bot.press(ANU, 'al'), 'editMessageMedia')[0]
-        assert words(call)[:3] == [['All New Movies'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and may([call], '❌ Filmy Xy 3')
+        assert words(call)[:3] == [['All New Movies'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and may([call], '✕ Filmy Xy 3')
         assert button(find(await bot.press(ANU, 'al#ta'), 'editMessageMedia')[0], '✅ Tamil')['style'] == 'success'
         assert not may(find(await bot.press(ANU, 'al#all'), 'editMessageMedia'), '✅ Tamil')
         assert (await films.users.find_one({'_id': ANU}))['alerts'] == ['all']
-        assert not may(find(await bot.press(ANU, button(call, '❌')['callback_data']), 'editMessageMedia'), '❌')
+        assert not may(find(await bot.press(ANU, button(call, '✕')['callback_data']), 'editMessageMedia'), '✕')
         bot.calls.clear()
         assert await Alerts(films, app_start.alert_sender(bot)).check(time.time() + 9999) == 1
         assert bot.calls[0].chat == ANU and not may(bot.calls, 'Open Movies') and button(bot.calls[0], 'See New Movies')['callback_data'] == 'new#0#'
 
         # 8. Help and all pages
         call = find(await bot.press(ANU, 'help'), 'editMessageMedia')[0]
-        assert words(call) == [['💬 Contact Admin'], ['🚩 Report A Problem'], ['👑 Group Owners', 'ℹ️ About'], ['🏠 Home']]
+        assert words(call) == [['💬 Contact Admin'], ['⚑ Report A Problem'], ['👑 Group Owners', 'ℹ️ About'], ['🏠 Home']]
         assert may(find(await bot.press(BOSS, 'help'), 'editMessageMedia'), 'Admin Tools')
         seen = set()
         async def visit(name):
@@ -605,7 +605,7 @@ def test_colours():
             pass
         k = types.InlineKeyboardButton
         rows = [[k('Imdb', 'setgs#imdb#True#1'), k('✅ On', 'setgs#imdb#True#1')], [k('Max Buttons', 'setgs#max_btn#True#1'), k('10', 'setgs#max_btn#True#1')],
-                [k('ShortLink', 'setgs#is_shortlink#False#1'), k('❌ Off', 'setgs#is_shortlink#False#1')], [k('❌ Close', 'close_data'), k('Site', url='https://a.example')]]
+                [k('ShortLink', 'setgs#is_shortlink#False#1'), k('✕ Off', 'setgs#is_shortlink#False#1')], [k('✕ Close', 'close_data'), k('Site', url='https://a.example')]]
         try:
             assert (await Both().send_message(GROUP, 'x', reply_markup=types.InlineKeyboardMarkup(rows))).id == 7
             assert [[x['style'] for x in row] for row in bot.calls[0].rows] == [['primary', 'success'], ['primary', 'success'], ['primary', 'danger'], ['danger', 'primary']]

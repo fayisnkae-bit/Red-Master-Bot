@@ -32,7 +32,7 @@ def home(user):
         [b('🔍 Search Movies', 'find')] + ([b('🆕 New Movies', 'new#0#')] if listed else []),
         [b('🔔 My Alerts', 'al'), b('📁 My Saved Movies', 'mine#0#')] if listed else [],
         [b('👥 Movie Group', url=GRP_LNK), b('🔥 New OTT Movies', url=CHNL_LNK)],
-        [b('❓ Help', 'help', style=RED), b('➕ Add To Group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
+        [b('💡 Help', 'help', style=RED), b('➕ Add To Group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
 
 
 def website(user, private):
@@ -47,7 +47,7 @@ def in_group(user):
     return (f'<b>Hello {name_of(user)} 👋</b>\nGood to have you here.\n\nTo get a film, write its name in this group.\n'
             '<blockquote>Sintel 2010</blockquote>'), [
         [b('🤖 Start The Bot', url=bot_link('hi'))],
-        [b('❓ How To Search', 'how'), b('🔥 New OTT Movies', url=CHNL_LNK)]]
+        [b('💡 How To Search', 'how'), b('🔥 New OTT Movies', url=CHNL_LNK)]]
 
 
 HOW = 'Write the film name in this group, like Sintel 2010.\nThen tap a file. The bot sends it to you.'
@@ -120,7 +120,7 @@ def page(name, user):
         return 'help', bold('✍️ WRITE\nWrite the movie name here or in the group.\n\n🎧 CHOOSE\nPick your language and quality.\n\n'
                             '🍿 WATCH\nI send you the file. Enjoy the show!\n\n'
                             '<blockquote>💡 Tip: add the year to find it faster.</blockquote>'), [
-            [b('💬 Contact Admin', url=ADMIN)], [b('🚩 Report A Problem', 'rp')],
+            [b('💬 Contact Admin', url=ADMIN)], [b('⚑ Report A Problem', 'rp')],
             [b('👑 Group Owners', 'owners'), b('ℹ️ About', 'about')],
             [b('🛠 Admin Tools', 'admin')] if user.id in ADMINS else [], [b('🏠 Home', 'start')]]
     found = PAGES.get(name) or (ADMIN_PAGES.get(name) if user.id in ADMINS else None)
