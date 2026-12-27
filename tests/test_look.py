@@ -653,6 +653,65 @@ def test_emoji():
     LOOP.run_until_complete(check())
 
 
+def test_party():
+    """A film file comes with confetti. When Telegram does not want that, the file still comes, once."""
+    async def check():
+        from struct import pack
+        from pyrogram.file_id import FileType
+        from database.ia_filterdb import encode_file_id
+        from utils import send_all
+        bot, seen, reply = Bot(), [], {'ok': True, 'result': {'message_id': 5}}
+        async def api(request):
+            seen.append((request.match_info['method'], dict(await request.post())))
+            return web.json_response(reply)
+        site = web.Application()
+        site.router.add_post('/bot{token}/{method}', api)
+        server = TestServer(site)
+        await server.start_server()
+        old, ui.API, app, temp.APP = ui.API, str(server.make_url('')).rstrip('/'), temp.APP, None
+        ui._state.update(session=None, off_until=0, no_party=False)
+        def film(kind=FileType.DOCUMENT, name='Sintel 2010 1080p English mkv', mime='video/x-matroska'):
+            return N(file_id=encode_file_id(pack('<iiqq', int(kind), 4, 12345, 67890)), file_name=name, file_size=1024 ** 3, caption=None, mime_type=mime, file_type='document')
+        try:
+            assert (await chat.send_file(bot, ANU, film(), secure=True)).id == 5
+            await chat.send_file(bot, ANU, film(FileType.VIDEO))
+            (method, fields), (second, other) = seen
+            assert method == 'sendDocument' and second == 'sendVideo' and other['video'] and other['protect_content'] == 'false'
+            assert fields['message_effect_id'] == ui.CONFETTI and fields['document'] == film().file_id and fields['protect_content'] == 'true' and fields['chat_id'] == str(ANU)
+            assert fields['caption'].startswith('<b>Sintel (2010)') and 'Movie Group' in fields['reply_markup'] and '"style"' in fields['reply_markup']
+            assert not bot.calls  # Sent once
+            # Several files: one party
+            seen.clear()
+            await send_all(bot, ANU, [film(), film(), film()], 'file')
+            assert len(seen) == 1 and len(find(bot.calls, 'file')) == 2
+            # Not a film: no party
+            seen.clear(), bot.calls.clear()
+            await chat.send_file(bot, ANU, film(name='Sintel 2010 srt', mime='application/x-subrip'))
+            assert not seen and len(bot.calls) == 1
+            # Telegram refuses this file, then the effect
+            reply.update(ok=False, description='Bad Request: wrong file identifier/HTTP URL specified')
+            bot.calls.clear()
+            await chat.send_file(bot, ANU, film())
+            assert len(find(bot.calls, 'file')) == 1 and not ui._state['no_party']
+            reply.update(description='Bad Request: EFFECT_ID_INVALID')
+            await chat.send_file(bot, ANU, film())
+            asked = len(seen)
+            await chat.send_file(bot, ANU, film())
+            assert ui._state['no_party'] and len(seen) == asked and len(find(bot.calls, 'file')) == 3
+            # Blocked: the usual way raises its usual error
+            ui._state['no_party'] = False
+            reply.update(description='Forbidden: bot was blocked by the user')
+            bot.blocked.add(ANU)
+            with pytest.raises(PeerIdInvalid):
+                await chat.send_file(bot, ANU, film())
+        finally:
+            await ui._state['session'].close()
+            ui.API, temp.APP = old, app
+            ui._state.update(session=None, off_until=0, no_party=False)
+            await server.close()
+    LOOP.run_until_complete(check())
+
+
 def test_colours():
     """Group settings and other messages from Pyrogram get their colours right after they are sent."""
     async def check():

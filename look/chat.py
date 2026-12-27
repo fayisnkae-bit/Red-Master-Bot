@@ -319,17 +319,21 @@ def wait_sender(client):
 
 # Files
 
-async def send_file(client, user_id, file, secure=False, joined=None, said=''):
-    """Send one film file with its text and buttons. `file` needs file_id, file_name, file_size and caption."""
+async def send_file(client, user_id, file, secure=False, joined=None, said='', party=True):
+    """Send one film file with its text and buttons. `file` needs file_id, file_name, file_size and caption. `party`: with confetti."""
     films = temp.APP
     saved = False
     if films is not None:
         film = film_of(films, file.file_id)
         saved = bool(film) and film['_id'] in await films.saved(user_id)
     video = is_video(file.file_name, getattr(file, 'mime_type', None), getattr(file, 'file_type', None))
-    return await client.send_cached_media(
-        chat_id=user_id, file_id=file.file_id, protect_content=secure, reply_markup=ui.plain(under_file(file.file_id, films, saved)),
-        **caption(file.file_name, file.file_size, file.caption, video, joined, said))
+    rows, text = under_file(file.file_id, films, saved), caption(file.file_name, file.file_size, file.caption, video, joined, said)
+    if party and video and text.get('parse_mode'):
+        try:
+            return await ui.send_party(user_id, file.file_id, text['caption'], rows, secure)
+        except ui.Refused as e:
+            logger.info(f'The file goes without confetti: {e}')
+    return await client.send_cached_media(chat_id=user_id, file_id=file.file_id, protect_content=secure, reply_markup=ui.plain(rows), **text)
 
 
 # Lists of films in the private chat

@@ -17,6 +17,7 @@ import aiohttp
 from pyrogram import raw
 from pyrogram.enums import ParseMode
 from pyrogram.errors import MessageNotModified
+from pyrogram.file_id import FileId, FileType
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, WebAppInfo
 from info import BOT_TOKEN
 
@@ -28,7 +29,8 @@ BLUE, GREEN, RED = 'primary', 'success', 'danger'
 GREENS = ('✅', '🟢', '➕', '📥', '🤖', '🎞 Quality', '🌐', '📁 My Saved', '🔔 My Alerts', '🔔 Tell Me', '💬 Contact')
 REDS = ('‹ Back', '✕', '⚑', '🗑 Delete')
 _sent = {}  # Picture name -> Telegram's file id, so each picture is uploaded once
-_state = {'session': None, 'off_until': 0, 'store': None}
+_state = {'session': None, 'off_until': 0, 'store': None, 'no_party': False}
+CONFETTI = '5046509860389126442'  # Telegram's own number for its 🎉 effect
 KEEP_OPEN = 25  # Seconds between small calls that keep the connection to Telegram open
 
 
@@ -274,6 +276,26 @@ async def send(client, chat_id, text, rows=None, photo=None, reply_to=None):
     else:
         sent = await client.send_message(chat_id=chat_id, text=text, disable_web_page_preview=True, **more)
     return SimpleNamespace(id=sent.id, chat_id=chat_id)
+
+
+async def send_party(chat_id, file_id, caption, rows, secure=False):
+    """Send a film file with Telegram's confetti over the whole screen. Only for a person's chat with the bot.
+    Raises Refused when that is not possible. Then the file is sent the usual way, without confetti."""
+    if _state['no_party']:
+        raise Refused('Telegram did not accept the confetti before')
+    try:
+        kind = {FileType.DOCUMENT: 'Document', FileType.VIDEO: 'Video', FileType.AUDIO: 'Audio'}[FileId.decode(file_id).file_type]
+    except Exception:
+        raise Refused('not a film file') from None
+    fields = {'chat_id': str(chat_id), kind.lower(): file_id, 'caption': strong(caption), 'parse_mode': 'HTML', 'reply_markup': _keyboard(rows),
+              'protect_content': bool(secure), 'message_effect_id': CONFETTI}
+    try:
+        result = await _call(f'send{kind}', fields)
+    except Refused as e:
+        if 'effect' in str(e).lower():
+            _state['no_party'] = True  # Do not ask again before the next restart
+        raise
+    return SimpleNamespace(id=result['message_id'], chat_id=chat_id)
 
 
 async def edit(client, message, text, rows=None, photo=None):

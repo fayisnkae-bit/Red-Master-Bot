@@ -664,9 +664,9 @@ async def send_all(bot, userid, files, ident):
         return 'verify'
     
     from look.chat import send_file  # Here, because that file needs this one
-    for file in files or []:
+    for number, file in enumerate(files or []):
         try:
-            await send_file(bot, userid, file, secure=ident in ("filep", "checksubp"))
+            await send_file(bot, userid, file, secure=ident in ("filep", "checksubp"), party=number == 0)  # One party for all the files
         except UserIsBlocked:
             logger.error(f"User: {userid} blocked the bot. Unblock the bot!")
             return "User is blocked the bot ! Unblock to send files!"
