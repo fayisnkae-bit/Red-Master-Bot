@@ -152,12 +152,13 @@ async def banner(title, year, body=None):
     return await asyncio.to_thread(_banner, title or '', str(year or ''), body)
 
 
-def _fan(name, seat, level, movies, friends):
+def _fan(name, seat, level, movies, friends, title):
     image = Image.open(PICTURES / 'fan.jpg').convert('RGB')
     draw = ImageDraw.Draw(image)
     draw.text((110, 170), 'MASTER 4.0', font=_font(84), fill=PALE, anchor='ls')
     draw.text((110, 270), 'MOVIE FAN CARD', font=_font(68), fill='white', anchor='ls')
-    draw.text((104, 785), name, font=_fit(name, 300, 1640, 96), fill='white', anchor='ls')
+    draw.text((104, 650), name, font=_fit(name, 280, 1640, 96), fill='white', anchor='ls')
+    draw.text((110, 800), title, font=_font(110), fill=PALE, anchor='ls')
     for x, number, word in ((110, movies, 'MOVIE'), (500, friends, 'FRIEND')):
         draw.text((x, 1020), str(number), font=_font(130), fill='white', anchor='ls')
         draw.text((x, 1130), word + 'S' * (number != 1), font=_font(68), fill=PALE, anchor='ls')
@@ -171,5 +172,5 @@ def _fan(name, seat, level, movies, friends):
     return _jpeg(image)
 
 
-async def fan(name, seat, level, movies, friends):
-    return await asyncio.to_thread(_fan, name, seat, level, movies, friends)
+async def fan(name, seat, level, movies, friends, title):
+    return await asyncio.to_thread(_fan, name, seat, level, movies, friends, title)
