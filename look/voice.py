@@ -14,7 +14,7 @@ from .ui import b, bold, mention
 logger = logging.getLogger(__name__)
 ON = bool(VOICE_URL and VOICE_KEY)
 LONGEST, BIGGEST, PER_HOUR = 30, 1_000_000, 30
-WRITE = [[b('✍️ Write the name', 'find')]]
+WRITE = [[b('✍️ Write The Name', 'find')]]
 EXAMPLE = 'For example: Tears of Steel 2012'
 asked = {}
 
@@ -82,7 +82,7 @@ async def answer(client, message):
         state = chat.ask_state(f'{place.id}-{message.id}', user, temp.APP.title(near[0]))
         state.said = True
         rows = [[b(chat.full_name(temp.APP.title(f), f['year'] or f['info'].get('year')), f"sg#{state.key}#{f['_id']}")] for f in near]
-        return await say('Did you mean one of these?', 'Tap the right movie.', rows + [[b('None of these', f'sg#{state.key}#')]])
+        return await say('Did you mean one of these?', 'Tap the right movie.', rows + [[b('❌ None Of These', f'sg#{state.key}#')]])
     if not name:
         return await not_heard(client, message)
     # Files that are not in the film list yet, for example a series
@@ -96,6 +96,11 @@ async def answer(client, message):
 
 async def not_heard(client, message):
     await ui.send(client, message.chat.id, f"{bold('🎤 I could not hear a movie name')}\n\nPlease say only the name and the year, slowly.\n{EXAMPLE}", WRITE, reply_to=message.id)
+
+
+async def not_a_voice(client, message):
+    """Telegram has one button for voices and round videos, and bots can't hide the video."""
+    await ui.send(client, message.chat.id, f"{bold('🎤 Please send a voice, not a video')}\n\nTap the camera button once. It changes to the microphone.\nThen hold it and say the movie name.", WRITE, reply_to=message.id)
 
 
 async def give(client, message, film):

@@ -11,7 +11,7 @@ from look.ui import mention
 from utils import is_subscribed, temp
 from database.ia_filterdb import get_file_details
 
-REPORT_TEXT = '⚑ Report a problem'
+REPORT_TEXT = '🚩 Report A Problem'
 FIND_TEXT = '🔍 Write the film name'
 reported = {}
 
@@ -82,6 +82,10 @@ if voice.ON:
         if message.from_user:
             ui.soon(client.send_chat_action(message.chat.id, ChatAction.TYPING))
             await voice.answer(client, message)
+
+    @Client.on_message(filters.private & filters.video_note & filters.incoming)
+    async def by_video(client, message):
+        await voice.not_a_voice(client, message)
 
 
 @Client.on_message((filters.command('website') | filters.private & filters.regex(f'^{re.escape(pages.BELOW)}$')) & filters.incoming)
@@ -297,9 +301,9 @@ async def tell_me(client, query):
     if not await chat.knows_bot(user.id):  # The bot can only write to people who started it
         return await chat.open_bot(query, f'wait_{key}')
     if await temp.WAITS.has(user.id, asked.title, asked.year):
-        return await query.answer('I will message you when it is added. You can stop this in My alerts.', show_alert=True)
+        return await query.answer('I will message you when it is added. You can stop this in My Alerts.', show_alert=True)
     if not await temp.WAITS.add(user.id, asked.title, asked.year):
-        return await query.answer('You are waiting for 20 films already. Remove one in My alerts first.', show_alert=True)
+        return await query.answer('You are waiting for 20 films already. Remove one in My Alerts first.', show_alert=True)
     await query.answer(f'OK! I will message you when {full_name(asked.title, asked.year)[:100]} is added.', show_alert=True)
     # Everyone sees the same message, so it changes only for the person who asked.
     who = query.message.reply_to_message.from_user if query.message.reply_to_message else None

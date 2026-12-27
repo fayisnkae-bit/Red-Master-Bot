@@ -11,8 +11,8 @@ STATUS = {'new': '🔴 New #new', 'working': '🟡 Working on it #working', 'fix
 
 
 def buttons(status):
-    choices = {'new': (('🟡 Working on it', 'working'), ('🟢 Fixed', 'fixed')),
-               'working': (('🟢 Fixed', 'fixed'),), 'fixed': (('↩️ Open again', 'new'),)}[status]
+    choices = {'new': (('🟡 Working On It', 'working'), ('🟢 Fixed', 'fixed')),
+               'working': (('🟢 Fixed', 'fixed'),), 'fixed': (('↩️ Open Again', 'new'),)}[status]
     return InlineKeyboardMarkup([[InlineKeyboardButton(text, callback_data=f'report#{to}') for text, to in choices]])
 
 

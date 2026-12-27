@@ -16,7 +16,7 @@ if APP_MODE != 'off' and APP_URL:
     async def open_app(bot, message):
         await message.reply(
             'Tap the button to open the app.',
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('🎬 Open app', web_app=WebAppInfo(url=APP_URL))]]))
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('📺 Open Movies Website 🍿', web_app=WebAppInfo(url=APP_URL))]]))
 
     @Client.on_message(filters.command('reports') & filters.channel)
     async def use_channel(bot, message):

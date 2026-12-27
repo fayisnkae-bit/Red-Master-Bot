@@ -29,10 +29,10 @@ def home(user):
                        f"{bold('🕘 Show time:')} Any time you like\n{bold('🍿 Popcorn:')} Bring your own 😄\n\n"
                        f"<blockquote>{START_HOW}</blockquote>"), [
         [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else [],
-        [b('🔍 Search', 'find')] + ([b('🆕 New films', 'new#0#')] if listed else []),
-        [b('🔔 My alerts', 'al'), b('📁 My saved movies', 'mine#0#')] if listed else [],
-        [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)],
-        [b('❔ Help', 'help', style=RED), b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
+        [b('🔍 Search Movies', 'find')] + ([b('🆕 New Movies', 'new#0#')] if listed else []),
+        [b('🔔 My Alerts', 'al'), b('📁 My Saved Movies', 'mine#0#')] if listed else [],
+        [b('👥 Movie Group', url=GRP_LNK), b('🔥 New OTT Movies', url=CHNL_LNK)],
+        [b('❓ Help', 'help', style=RED), b('➕ Add To Group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
 
 
 def website(user, private):
@@ -46,8 +46,8 @@ def in_group(user):
     """The answer to /start in a group, and the text under a new member's ticket."""
     return (f'<b>Hello {name_of(user)} 👋</b>\nGood to have you here.\n\nTo get a film, write its name in this group.\n'
             '<blockquote>Sintel 2010</blockquote>'), [
-        [b('🤖 Start the bot', url=bot_link('hi'))],
-        [b('❔ How to search', 'how'), b('🍿 New OTT films', url=CHNL_LNK)]]
+        [b('🤖 Start The Bot', url=bot_link('hi'))],
+        [b('❓ How To Search', 'how'), b('🔥 New OTT Movies', url=CHNL_LNK)]]
 
 
 HOW = 'Write the film name in this group, like Sintel 2010.\nThen tap a file. The bot sends it to you.'
@@ -63,44 +63,44 @@ def commands(title, *rows, note=''):
 
 # Name: (picture, text, buttons)
 PAGES = {
-    'owners': ('owners', '<b>👥 For group owners</b>\nLet your members get films in your own group.\n\n'
+    'owners': ('owners', '<b>👑 For Group Owners</b>\nLet your members get films in your own group.\n\n'
                '<b>1.</b> Add the bot to your group.\n<b>2.</b> Make it an admin there.\n<b>3.</b> Write a film name to try it.\n\n'
                'To change how the bot works in your group, send /settings there.', lambda: [
-                   [b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true')],
-                   [b('💬 Auto replies', 'filters'), b('🔗 Connect a group', 'coct')],
-                   [b('🔎 Film search', 'autofilter'), b('📦 File links', 'store_file')],
-                   [b('🧰 More commands', 'extra')], back()]),
-    'filters': ('owners', '<b>💬 Auto replies</b>\nThe bot can answer a word with your own message. For example, someone writes “rules” and the bot sends the rules.',
-                lambda: [[b('In my group', 'manuelfilter'), b('In all groups', 'global_filters')], back('owners')]),
-    'manuelfilter': ('owners', commands('💬 Auto replies in my group', ('/filter', 'add an auto reply'), ('/filters', 'see all of them'), ('/del', 'delete one'),
+                   [b('➕ Add To Group', url=f'https://t.me/{temp.U_NAME}?startgroup=true')],
+                   [b('💬 Auto Replies', 'filters'), b('🔗 Connect A Group', 'coct')],
+                   [b('🔎 Movie Search', 'autofilter'), b('📦 File Links', 'store_file')],
+                   [b('🧰 More Commands', 'extra')], back()]),
+    'filters': ('owners', '<b>💬 Auto Replies</b>\nThe bot can answer a word with your own message. For example, someone writes “rules” and the bot sends the rules.',
+                lambda: [[b('👥 In My Group', 'manuelfilter'), b('🌍 In All Groups', 'global_filters')], back('owners')]),
+    'manuelfilter': ('owners', commands('💬 Auto Replies In My Group', ('/filter', 'add an auto reply'), ('/filters', 'see all of them'), ('/del', 'delete one'),
                                         ('/delall', 'delete all (only the group owner)'),
                                         note='The bot must be an admin of the group. Only group admins can use these.\n'),
-                     lambda: [[b('🔘 Add buttons', 'button')], back('filters')]),
-    'button': ('owners', '<b>🔘 Buttons in auto replies</b>\nWrite the button after your message.\n\n<b>A link:</b>\n'
+                     lambda: [[b('🔘 Add Buttons', 'button')], back('filters')]),
+    'button': ('owners', '<b>🔘 Buttons In Auto Replies</b>\nWrite the button after your message.\n\n<b>A link:</b>\n'
                '<code>[Our channel](buttonurl:https://t.me/telegram)</code>\n\n<b>A small message:</b>\n'
                '<code>[Tap me](buttonalert:Hello!)</code>\n\nA small message can have up to 64 letters.', lambda: [back('manuelfilter')]),
-    'global_filters': ('owners', commands('💬 Auto replies in all groups', ('/gfilter', 'add one'), ('/gfilters', 'see all of them'), ('/delg', 'delete one'),
+    'global_filters': ('owners', commands('💬 Auto Replies In All Groups', ('/gfilter', 'add one'), ('/gfilters', 'see all of them'), ('/delg', 'delete one'),
                                           ('/delallg', 'delete all'), note='Only admins of this bot can use these.\n'), lambda: [back('filters')]),
-    'autofilter': ('owners', '<b>🔎 Film search in your group</b>\n<b>1.</b> Make the bot an admin of your group.\n<b>2.</b> Send /connect in the group.\n'
-                   '<b>3.</b> Send /settings and turn on Auto-Filter.\n\n<b>Your own files:</b> make the bot an admin of your channel and forward its last message here. '
+    'autofilter': ('owners', '<b>🔎 Movie Search In Your Group</b>\n<b>1.</b> Make the bot an admin of your group.\n<b>2.</b> Send /connect in the group.\n'
+                   '<b>3.</b> Send /settings and turn on Auto Filter.\n\n<b>Your own files:</b> make the bot an admin of your channel and forward its last message here. '
                    'An admin of this bot checks it first.', lambda: [back('owners')]),
-    'coct': ('owners', commands('🔗 Connect a group', ('/connect', 'connect a group to this chat'), ('/disconnect', 'stop it'), ('/connections', 'see your groups'),
+    'coct': ('owners', commands('🔗 Connect A Group', ('/connect', 'connect a group to this chat'), ('/disconnect', 'stop it'), ('/connections', 'see your groups'),
                                 note='Then you can manage the group from this chat. Only group admins can do this.\n'), lambda: [back('owners')]),
-    'store_file': ('owners', commands('📦 File links', ('/link', 'a link for one file'), ('/batch', 'one link for many files'), ('/plink', 'like /link, but nobody can forward the file'),
+    'store_file': ('owners', commands('📦 File Links', ('/link', 'a link for one file'), ('/batch', 'one link for many files'), ('/plink', 'like /link, but nobody can forward the file'),
                                       ('/pbatch', 'like /batch, but nobody can forward the files'), note='Make a link that sends a file to everyone who opens it.\n'),
                    lambda: [back('owners')]),
-    'extra': ('owners', commands('🧰 More commands', ('/id', 'the ID of a person or group'), ('/info', 'about a person'), ('/imdb', 'about a film'),
+    'extra': ('owners', commands('🧰 More Commands', ('/id', 'the ID of a person or group'), ('/info', 'about a person'), ('/imdb', 'about a film'),
                                  ('/mylist', 'the movies you saved')), lambda: [back('owners')]),
     'about': ('about', f'<b>MASTER 4.0</b>\nFilms in your language.\n\nOwner: @{APP_ADMIN}\n\n'
               'Pictures: “Sintel” and “Tears of Steel”, © Blender Foundation, '
               '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and recoloured.',
-              lambda: [[b('💬 Contact admin', url=ADMIN)], [b('📺 Movie group', url=GRP_LNK), b('Source code', 'source')], back()]),
-    'source': ('about', '<b>💻 Projects and source code</b>\nFor any project or source code, please ask the admin.',
-               lambda: [[b('💬 Contact admin', url=ADMIN)], back('about')]),
-    'owner_info': ('about', f'<b>Bot owner</b>\n@{APP_ADMIN}', lambda: [[b('💬 Contact admin', url=ADMIN)], back('start')]),
+              lambda: [[b('💬 Contact Admin', url=ADMIN)], [b('👥 Movie Group', url=GRP_LNK), b('💻 Source Code', 'source')], back()]),
+    'source': ('about', '<b>💻 Projects And Source Code</b>\nFor any project or source code, please ask the admin.',
+               lambda: [[b('💬 Contact Admin', url=ADMIN)], back('about')]),
+    'owner_info': ('about', f'<b>Bot Owner</b>\n@{APP_ADMIN}', lambda: [[b('💬 Contact Admin', url=ADMIN)], back('start')]),
 }
 ADMIN_PAGES = {
-    'admin': ('admin', '<b>🛠 Admin tools</b>\nOnly admins see this.', lambda: [
+    'admin': ('admin', '<b>🛠 Admin Tools</b>\nOnly admins see this.', lambda: [
         [b('📊 Status', 'stats'), b('📣 Broadcast', 'ad_send')], [b('🗂 Files', 'ad_files'), b('👤 Users', 'ad_users')], back()]),
     'ad_send': ('admin', commands('📣 Broadcast', ('/broadcast', 'to all people who use the bot'), ('/grp_broadcast', 'to all groups'), ('/send', 'to one person'),
                                   note='Write your message, then reply to it with:\n'), lambda: [back('admin')]),
@@ -120,9 +120,9 @@ def page(name, user):
         return 'help', bold('✍️ WRITE\nWrite the movie name here or in the group.\n\n🎧 CHOOSE\nPick your language and quality.\n\n'
                             '🍿 WATCH\nI send you the file. Enjoy the show!\n\n'
                             '<blockquote>💡 Tip: add the year to find it faster.</blockquote>'), [
-            [b('💬 Contact admin', url=ADMIN)], [b('⚑ Report a problem', 'rp')],
-            [b('👥 Group owners', 'owners'), b('ℹ️ About', 'about')],
-            [b('🛠 Admin tools', 'admin')] if user.id in ADMINS else [], [b('🏠 Home', 'start')]]
+            [b('💬 Contact Admin', url=ADMIN)], [b('🚩 Report A Problem', 'rp')],
+            [b('👑 Group Owners', 'owners'), b('ℹ️ About', 'about')],
+            [b('🛠 Admin Tools', 'admin')] if user.id in ADMINS else [], [b('🏠 Home', 'start')]]
     found = PAGES.get(name) or (ADMIN_PAGES.get(name) if user.id in ADMINS else None)
     if not found:
         return None

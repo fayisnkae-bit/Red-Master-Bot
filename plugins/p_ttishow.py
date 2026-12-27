@@ -26,7 +26,7 @@ async def save_group(bot, message):
         if message.chat.id in temp.BANNED_CHATS:
             # Inspired from a boat of a banana tree
             buttons = [[
-                InlineKeyboardButton('Support', url=f'https://t.me/{SUPPORT_CHAT}')
+                InlineKeyboardButton('💬 Support', url=f'https://t.me/{SUPPORT_CHAT}')
             ]]
             reply_markup=InlineKeyboardMarkup(buttons)
             k = await message.reply(
@@ -42,7 +42,7 @@ async def save_group(bot, message):
             return
         await ui.send(bot, message.chat.id, f"<b>Thank you for adding me to {html.escape(message.chat.title or 'your group')} 🎬</b>\n"
                       "Make me an admin here. Then members can write a film name to get it.\n\nAdmins can change how I work with /settings.",
-                      [links(), [ui.b('💬 Contact admin', url=pages.ADMIN)]])
+                      [links(), [ui.b('💬 Contact Admin', url=pages.ADMIN)]])
     else:
         settings = await get_settings(message.chat.id)
         if settings["welcome"]:
@@ -60,7 +60,7 @@ async def leave_a_chat(bot, message):
         chat = chat
     try:
         buttons = [[
-            InlineKeyboardButton('Support', url=f'https://t.me/{SUPPORT_CHAT}')
+            InlineKeyboardButton('💬 Support', url=f'https://t.me/{SUPPORT_CHAT}')
         ]]
         reply_markup=InlineKeyboardMarkup(buttons)
         await bot.send_message(
@@ -99,7 +99,7 @@ async def disable_chat(bot, message):
     await message.reply('Chat Successfully Disabled')
     try:
         buttons = [[
-            InlineKeyboardButton('Support', url=f'https://t.me/{SUPPORT_CHAT}')
+            InlineKeyboardButton('💬 Support', url=f'https://t.me/{SUPPORT_CHAT}')
         ]]
         reply_markup=InlineKeyboardMarkup(buttons)
         await bot.send_message(

@@ -76,7 +76,7 @@ async def ForceSub(client, user, payload, file_id=None):
     ask = '<b>Request to join</b>' if REQ_CHANNEL else '<b>Join</b>'
     text = (await film_line(file_id) + f'\nTap the button below, then tap {ask}. I will send the file here directly.\n'
             '<blockquote>താഴെയുള്ള ബട്ടൺ അമർത്തി ചാനലിൽ ചേരൂ. ഫയൽ ഉടൻ ഇവിടെ വരും.</blockquote>')
-    sent = await ui.send(client, user.id, text, [[ui.b('📢 Join the channel, I will send the file', url=link)]], 'join')
+    sent = await ui.send(client, user.id, text, [[ui.b('📢 Join Channel & Get File', url=link)]], 'join')
     before = await JOINS.keep(user.id, payload, sent.id)
     if before:
         await forget(client, user.id, before['message'])

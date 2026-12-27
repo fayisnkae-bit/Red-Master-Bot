@@ -39,8 +39,8 @@ def sender(bot):
 
 def alert_sender(bot):
     async def send(user_id, text, picture):
-        rows = [[ui.b('🎬 Open app', app=APP_URL)]] if pages.may_use_app(user_id) else []
-        rows.append([ui.b('🆕 See the new films', 'new#0#')])
+        rows = [[ui.b('📺 Open Movies Website 🍿', app=APP_URL, style=ui.RED)]] if pages.may_use_app(user_id) else []
+        rows.append([ui.b('🆕 See New Movies', 'new#0#')])
         if isinstance(picture, str):
             picture = await ui.fetch(picture)
         for photo in (picture, None) if picture else (None, None):

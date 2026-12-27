@@ -133,8 +133,8 @@ async def delallgfilters(client, message):
     await message.reply_text(
             f"Do you want to continue??",
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton(text="YES",callback_data="gfiltersdeleteallconfirm")],
-                [InlineKeyboardButton(text="CANCEL",callback_data="gfiltersdeleteallcancel")]
+                [InlineKeyboardButton(text="✅ Yes",callback_data="gfiltersdeleteallconfirm")],
+                [InlineKeyboardButton(text="❌ Cancel",callback_data="gfiltersdeleteallcancel")]
             ]),
             quote=True
         )

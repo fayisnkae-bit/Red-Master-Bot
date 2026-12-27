@@ -25,10 +25,8 @@ API = 'https://api.telegram.org'
 PICTURES = Path(__file__).resolve().parent.parent / 'pictures'
 BLUE, GREEN, RED = 'primary', 'success', 'danger'
 # Words that begin a green or red button. Every other button is blue.
-GREENS = ('✓', '✔', '✅', '🟢', '➕', '📥', '🎬 ', '🤖', '🎞 Quality', '🌐', '📁 My saved', '🔔 My alerts', '🔔 Tell me', '💬 Contact', 'Accept ', 'Yes, ')
-REDS = ('‹ Back', '✘', '✕', '⚑', '⚠️', '🔐 Close', 'Reject ', 'No, ')
-RED_WORDS = {'close', 'none of these', 'cancel', 'back', 'delete', 'unavailable'}
-GREEN_WORDS = {'yes', 'uploaded', 'verify', 'get file'}
+GREENS = ('✅', '🟢', '➕', '📥', '🎬 ', '🤖', '🎞 Quality', '🌐', '📁 My Saved', '🔔 My Alerts', '🔔 Tell Me', '💬 Contact')
+REDS = ('‹ Back', '❌', '🚩', '🗑 Delete')
 _sent = {}  # Picture name -> Telegram's file id, so each picture is uploaded once
 _state = {'session': None, 'off_until': 0, 'store': None}
 KEEP_OPEN = 25  # Seconds between small calls that keep the connection to Telegram open
@@ -73,11 +71,11 @@ def colour(button, place=0):
     text = button['text']
     if button.get('style'):
         return button['style']
-    if text.startswith(REDS) or text.strip().lower() in RED_WORDS:
+    if text.startswith(REDS):
         return RED
     if button.get('callback_data', '').startswith('setgs#'):  # Group settings: the name, then its value
         return GREEN if place else BLUE
-    return GREEN if text.startswith(GREENS) or text.strip().lower() in GREEN_WORDS else BLUE
+    return GREEN if text.startswith(GREENS) else BLUE
 
 
 def _keyboard(rows):

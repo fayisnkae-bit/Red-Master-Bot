@@ -88,14 +88,14 @@ def caption(name, size, original=None, video=True, joined=None, said=''):
 
 
 def links():
-    return [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)]
+    return [b('👥 Movie Group', url=GRP_LNK), b('🔥 New OTT Movies', url=CHNL_LNK)]
 
 
 def under_file(file_id, films=None, saved=False):
     """The buttons under a sent file."""
-    first = [b('🎞 Other files', f'of#{file_id}')]
+    first = [b('🎞 Other Files', f'of#{file_id}')]
     if films and film_of(films, file_id):
-        first.append(b('✓ Saved', f'my#{file_id}') if saved else b('➕ Save movie', f'my#{file_id}'))
+        first.append(b('✅ Saved', f'my#{file_id}') if saved else b('➕ Save Movie', f'my#{file_id}'))
     return [first, links()]
 
 
@@ -216,7 +216,7 @@ class Results:
                 size = size_text(f.file_size)
                 rows.append([b(text.replace(f' · {size}', '').replace(f'{size} · ', ''), **button(f)), b(size, **button(f))])
         if len(self.on_page()) > 1:
-            rows.append([b('📥 Send all to me', f'all#{self.key}')])
+            rows.append([b('📥 Send All To Me', f'all#{self.key}')])
         if self.pages() > 1:
             rows.append([b('‹', f'pg#{self.key}#{self.page - 1}'), b(f'{self.page + 1} / {self.pages()}', 'pages'), b('›', f'pg#{self.key}#{self.page + 1}')])
         if self.back:
@@ -224,16 +224,16 @@ class Results:
         return rows
 
     def language_rows(self):
-        return self._choices('sl', [(x, f'{LANGUAGES[x]} · {n}') for x, n in self.languages()], self.lang, 'All languages')
+        return self._choices('sl', [(x, f'{LANGUAGES[x]} · {n}') for x, n in self.languages()], self.lang, 'All Languages')
 
     def quality_rows(self):
         return self._choices('sq', [(x, f'{x} · {n}') for x, n in self.qualities()], self.q, 'All')
 
     def _choices(self, kind, choices, now, everything):
-        rows = [[b(('' if now else '✓ ') + everything, f'{kind}#{self.key}#')]]
-        buttons = [b(('✓ ' if x == now else '') + text, f'{kind}#{self.key}#{x}') for x, text in choices]
+        rows = [[b(('' if now else '✅ ') + everything, f'{kind}#{self.key}#')]]
+        buttons = [b(('✅ ' if x == now else '') + text, f'{kind}#{self.key}#{x}') for x, text in choices]
         rows += [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
-        return rows + [[b('‹ Back to the files', f'bk#{self.key}')]]
+        return rows + [[b('‹ Back To Files', f'bk#{self.key}')]]
 
 
 class Recent(OrderedDict):

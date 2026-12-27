@@ -43,7 +43,7 @@ async def setting(chat_id, name, default):
     return settings.get(name, default)
 
 
-async def open_bot(query, payload, words='📥 Open the bot'):
+async def open_bot(query, payload, words='📥 Open The Bot'):
     """Take someone from a group to their chat with the bot."""
     try:
         await query.answer(url=bot_link(payload))
@@ -210,7 +210,7 @@ async def film_view(client, message, user, film, back=''):
     results = await make_results(message.chat, f'{message.chat.id}-{message.id}f', user.id, film_files(film), film=film, back=back)
     text, rows = results.text(mention(user)), await result_rows(message.chat, results)
     if back.startswith('mine#'):
-        rows.insert(-1, [b('✕ Remove from saved movies', f"rm#{film['_id']}")])
+        rows.insert(-1, [b('❌ Remove From Saved', f"rm#{film['_id']}")])
     if back:
         await ui.edit(client, message, text, rows, film_photo(film))
     else:
@@ -257,7 +257,7 @@ async def not_found(client, message, text, said=''):
     rows = [[b(full_name(c['title'], c['year']) + (' · ' + ', '.join(LANGUAGES[x] for x in c['langs'][:3]) if c['langs'] else ''),
                f"sg#{asked.key}#{c['id']}")] for c in cards]
     sent = await ui.send(client, message.chat.id, you_said(said) + f'🔍 <b>No film named “{html.escape(asked.title)}”</b>\nDid you mean one of these, {mention(message.from_user)}?',
-                         rows + [[b('None of these', f'sg#{asked.key}#')]], reply_to=message.id)
+                         rows + [[b('❌ None Of These', f'sg#{asked.key}#')]], reply_to=message.id)
     await tidy(client, message.chat, sent.id, message.id)
     return sent
 
@@ -272,9 +272,9 @@ async def missing_view(asked, who, mine):
     text = f'{who}, I {"will" if mine else "can"} message you when it is added.' if temp.WAITS else f'{who}, this film is not here yet.'
     if count:
         text += f"\n👥 {count} {'person is' if count == 1 else 'people are'} waiting for this film"
-    tell = [b('✓ I will message you', f'wait#{asked.key}') if mine else b('🔔 Tell me when it is added', f'wait#{asked.key}')]
-    return text, [[b('🔍 Check spelling', url=f'https://www.google.com/search?q={quote_plus(asked.text + " movie")}')],
-                  tell if temp.WAITS else [], [b('Close', f'shut#{asked.key}')]]
+    tell = [b('✅ I Will Message You', f'wait#{asked.key}') if mine else b('🔔 Tell Me When Added', f'wait#{asked.key}')]
+    return text, [[b('🔍 Check Spelling', url=f'https://www.google.com/search?q={quote_plus(asked.text + " movie")}')],
+                  tell if temp.WAITS else [], [b('❌ Close', f'shut#{asked.key}')]]
 
 
 async def missing_photo(asked, mine):
@@ -302,14 +302,14 @@ async def tell_later(client, chat_id, user, asked):
     ok = await temp.WAITS.add(user.id, asked.title, asked.year)
     name = html.escape(full_name(asked.title, asked.year))
     await ui.send(client, chat_id, f'🔔 I will message you when <b>{name}</b> is added.' if ok else
-                  'You are waiting for 20 films already. Remove one in My alerts first.', [[b('🔔 My alerts', 'al')]])
+                  'You are waiting for 20 films already. Remove one in My alerts first.', [[b('🔔 My Alerts', 'al')]])
 
 
 def wait_sender(client):
     async def send(user_id, film):
         name = html.escape(full_name(temp.APP.title(film), film['year'] or film['info'].get('year')))
         try:
-            await ui.send(client, user_id, f'<b>🔔 {name} is here!</b>\nYou asked me to tell you.', [[b('📥 Get the film', f"film#{film['_id']}")]])
+            await ui.send(client, user_id, f'<b>🔔 {name} is here!</b>\nYou asked me to tell you.', [[b('📥 Get The Movie', f"film#{film['_id']}")]])
             return True
         except Exception as e:
             logger.info(f'Someone on the waiting list could not be told: {type(e).__name__}')
@@ -347,11 +347,11 @@ async def film_list(kind, user, page=0, lang=''):
     page = min(max(page, 0), pages - 1)
     shown = chosen[page * PER_LIST:(page + 1) * PER_LIST]
     if kind == 'mine':
-        title, empty = '📁 My saved movies', 'You have no saved movies yet.\nTap “➕ Save movies” and choose the movies you like.'
+        title, empty = '📁 My Saved Movies', 'You have no saved movies yet.\nTap “➕ Save Movies” and choose the movies you like.'
     elif kind == 'add':
-        title, empty = '➕ Save movies', 'There are no movies here yet.'
+        title, empty = '➕ Save Movies', 'There are no movies here yet.'
     else:
-        title = '🆕 New this week' if shown and time.time() - shown[0]['added'] < 7 * 24 * 3600 else '🆕 New films'
+        title = '🆕 New This Week' if shown and time.time() - shown[0]['added'] < 7 * 24 * 3600 else '🆕 New Movies'
         empty = 'There are no films here yet.'
     lines = []
     for n, f in enumerate(shown, 1):
@@ -364,39 +364,39 @@ async def film_list(kind, user, page=0, lang=''):
     if kind == 'new' and len(langs) > 1:
         move.append(b('🌐 Language', f'nl#{lang}'))
     if page < pages - 1:
-        move.append(b('Next page ›', f'{kind}#{page + 1}#{lang}'))
+        move.append(b('Next Page ›', f'{kind}#{page + 1}#{lang}'))
     if kind == 'add':
-        numbers = [b(f"✓ {n}" if f['_id'] in saved else str(n), f"sv#{f['_id']}#{page}") for n, f in enumerate(shown, 1)]
+        numbers = [b(f"✅ {n}" if f['_id'] in saved else str(n), f"sv#{f['_id']}#{page}") for n, f in enumerate(shown, 1)]
     else:
         ident = 'filep' if kind == 'mine' and (await get_settings(user.id)).get('file_secure') else 'file'
         # A saved movie with one file has nothing to choose, so its number is the file's own button.
         numbers = [b(str(n), f"{ident}#{f['files'][0]['id']}" if kind == 'mine' and len(f['files']) == 1 else f"film#{f['_id']}#{kind}#{page}#{lang}")
                    for n, f in enumerate(shown, 1)]
-    more = {'mine': [b('➕ Save movies', 'add#0#')], 'add': [b('📁 My saved movies', 'mine#0#')]}.get(kind, [])
+    more = {'mine': [b('➕ Save Movies', 'add#0#')], 'add': [b('📁 My Saved Movies', 'mine#0#')]}.get(kind, [])
     return 'new' if kind == 'new' else 'list', text, [numbers, move, more, [b('🏠 Home', 'start')]]
 
 
 def new_languages(now):
     films = temp.APP
     langs = [x for x in LANGUAGES if any(x in films.langs(f) for f in films.shown() if f['files'] and f['getfile'])]
-    buttons = [b(('✓ ' if x == now else '') + LANGUAGES[x], f'new#0#{x}') for x in langs]
-    return [[b(('' if now else '✓ ') + 'All languages', 'new#0#')], *(buttons[i:i + 2] for i in range(0, len(buttons), 2)),
+    buttons = [b(('✅ ' if x == now else '') + LANGUAGES[x], f'new#0#{x}') for x in langs]
+    return [[b(('' if now else '✅ ') + 'All Languages', 'new#0#')], *(buttons[i:i + 2] for i in range(0, len(buttons), 2)),
             [b('‹ Back', f'new#0#{now}')]]
 
 
 async def alerts_page(user):
     films = temp.APP
     on = (await films.users.find_one({'_id': user.id}) or {}).get('alerts', [])
-    choices = [b(('✓ ' if x in on else '') + LANGUAGES[x], f'al#{x}') for x in CHOICES if x != 'all']
-    rows = [[b(('✓ ' if 'all' in on else '') + 'All new films', 'al#all')],
+    choices = [b(('✅ ' if x in on else '') + LANGUAGES[x], f'al#{x}') for x in CHOICES if x != 'all']
+    rows = [[b(('✅ ' if 'all' in on else '') + 'All New Movies', 'al#all')],
             *(choices[i:i + 2] for i in range(0, len(choices), 2))]
     text = ui.bold('🔔 MY ALERTS\n\nNever miss a new movie! 🍿\nI message you here when one is added.\n\n'
-                   '<blockquote>👇 Tap a language to turn it on or off.\n✓ means it is on.</blockquote>')
+                   '<blockquote>👇 Tap a language to turn it on or off.\n✅ means it is on.</blockquote>')
     waiting = await temp.WAITS.of(user.id) if temp.WAITS else []
     if waiting:
         text += ui.bold('\n⏳ Movies you wait for\nTap one to stop waiting for it.')
-        rows += [[b(f"✕ {full_name(w['title'], w['year'])}", f"wx#{w['film']}")] for w in waiting]
-    return 'alerts', text, rows + [[b('📁 My saved movies', 'mine#0#')], [b('🏠 Home', 'start')]]
+        rows += [[b(f"❌ {full_name(w['title'], w['year'])}", f"wx#{w['film']}")] for w in waiting]
+    return 'alerts', text, rows + [[b('📁 My Saved Movies', 'mine#0#')], [b('🏠 Home', 'start')]]
 
 
 async def change_alert(user, choice):

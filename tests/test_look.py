@@ -66,6 +66,7 @@ class Bot:
         assert all(row for row in rows)
         for x in (x for row in rows for x in row):
             assert len(x.get('callback_data', '').encode()) <= 64 and x['text'] and x.get('style') in ('primary', 'success', 'danger'), x
+            assert not re.search(r"(?<![\w'])[a-z]", x['text']) or 'mkv' in x['text'] or 'Tears of Steel' in x['text'], x  # Each word starts with a capital letter
             assert not re.search('[\u1d00-\u1d7f\ua730\ua731\U0001d400-\U0001d7ff]', x['text']), x
             assert re.fullmatch(r'[\w-]{0,64}', x.get('url', '').partition('?start=')[2]), x
         body = form['photo'].file.read() if 'photo' in form and not isinstance(form['photo'], str) else None
@@ -145,10 +146,10 @@ class Bot:
         self.last = types.Message(id=self.n, chat=self.place(chat_id or user_id), from_user=self.user(user_id), text=types.messages_and_media.message.Str(text), outgoing=False, client=self, **more)
         return await self.run(MessageHandler, self.last)
 
-    async def speak(self, user_id, seconds=3, chat_id=None):
+    async def speak(self, user_id, seconds=3, chat_id=None, video=False):
         self.n += 1
         self.last = types.Message(id=self.n, chat=self.place(chat_id or user_id), from_user=self.user(user_id), outgoing=False, client=self,
-                                  voice=types.Voice(file_id='v', file_unique_id='v', duration=seconds, file_size=9000))
+                                  **({'video_note': N()} if video else {'voice': types.Voice(file_id='v', file_unique_id='v', duration=seconds, file_size=9000)}))
         return await self.run(MessageHandler, self.last)
 
     async def press(self, user_id, data, chat_id=None, text='x', photo=True, reply_to=None, message_id=50):
@@ -233,22 +234,24 @@ async def by_voice(bot, films):
         spoken, data = bot.last, button(calls[0], 'Tears of Steel (2012)')['callback_data']
         calls = await bot.press(BOSS, data, reply_to=spoken)
         assert find(calls, 'file')[0].file == 'b1' and find(calls, 'delete')
-        assert may([c for c in await bot.press(BOSS, data[:data.rindex('#') + 1], reply_to=spoken) if hasattr(c, 'rows')], 'Write the name')
+        assert may([c for c in await bot.press(BOSS, data[:data.rindex('#') + 1], reply_to=spoken) if hasattr(c, 'rows')], 'Write The Name')
         # Files outside the film list, and films that are not here
         call = (await say('dark season one', name='Dark'))[0]
         assert 'You said: Dark' in call.text and '2 files found' in call.text
         call = find(await say('film q', name='Film Q 2026'), 'sendPhoto')[0]
-        assert 'You said: Film Q 2026' in call.text and button(call, 'Tell me')
+        assert 'You said: Film Q 2026' in call.text and button(call, 'Tell Me')
         # People who did not join the channel are asked first
         assert 'Join' in str(words(find(await say('Tears of Steel', user=BEN), 'sendPhoto')[0]))
         # Nothing was heard, too long, the service is resting, too many
         for heard in ((), ('good morning',)):
             call = (await say(*heard))[0]
-            assert 'I could not hear a movie name' in call.text and button(call, 'Write the name')['callback_data'] == 'find'
+            assert 'I could not hear a movie name' in call.text and button(call, 'Write The Name')['callback_data'] == 'find'
         assert 'too long' in (await say('Sintel', seconds=31))[0].text
         assert 'resting' in (await say('Sintel', status=503))[0].text
         voice.asked[BOSS] = [time.time()] * voice.PER_HOUR
         assert 'try again in an hour' in (await say('Sintel'))[0].text
+        # A round video by mistake: the bot tells how to change the button
+        assert 'Tap the camera button once' in (await bot.speak(BOSS, video=True))[0].text
         # Voices in groups are people talking
         with pytest.raises(AssertionError, match='Nobody answered'):
             await say('Sintel', chat_id=GROUP)
@@ -280,7 +283,7 @@ async def everything():
         await Media.collection.insert_many([{'_id': i, 'file_name': n, 'file_size': int(s * 1024 ** 3), 'mime_type': 'video/x-matroska', 'file_type': 'document', 'caption': None} for i, n, s in FILES])
 
         # The app is off: the bot works, without the film list
-        assert not may(await bot.write(BEN, '/start'), 'New films')
+        assert not may(await bot.write(BEN, '/start'), 'New Movies')
         await app_start.start_app(bot, web.Application())
         for task in (bot.app_task, bot.alert_task, bot.wait_task):
             task.cancel()
@@ -291,14 +294,14 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts', '📁 My saved movies'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['👥 Movie Group', '🔥 New OTT Movies'], ['❓ Help', '➕ Add To Group']]
         assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
-        assert button(call, 'Help')['style'] == button(call, 'Add to group')['style'] == 'danger'
+        assert button(call, 'Help')['style'] == button(call, 'Add To Group')['style'] == 'danger'
         # Start is one message. The button some people still have under the typing box keeps working.
         assert [c.method for c in await bot.write(BOSS, '/start')] == ['sendPhoto']
         assert len(await bot.write(BOSS, '📺 Open Movie Website 🍿')) == 1 and button(bot.calls[0], 'Open Movies')['web_app']
         call = find(await bot.write(ANU, '/start'), 'sendPhoto')[0]
-        assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
+        assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My Alerts') and call.picture == 'known'  # Uploaded once
         assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the movie name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text
         assert find(await bot.press(ANU, 'find'), 'plain')[0].more['reply_markup'].placeholder
         await by_voice(bot, films)
@@ -315,8 +318,8 @@ async def everything():
 
         # 2. New films
         call = find(await bot.press(ANU, 'new#0#'), 'editMessageMedia')[0]
-        assert call.edits == 50 and 'New this week' in call.text and 'Sintel (2010) · English, Tamil' in call.text and words(call)[0] == ['1', '2'] and ['🌐 Language'] in words(call)
-        assert words(find(await bot.press(ANU, 'nl#'), 'editMessageReplyMarkup')[0]) == [['✓ All languages'], ['English', 'Tamil'], ['‹ Back']]
+        assert call.edits == 50 and 'New This Week' in call.text and 'Sintel (2010) · English, Tamil' in call.text and words(call)[0] == ['1', '2'] and ['🌐 Language'] in words(call)
+        assert words(find(await bot.press(ANU, 'nl#'), 'editMessageReplyMarkup')[0]) == [['✅ All Languages'], ['English', 'Tamil'], ['‹ Back']]
         call = find(await bot.press(ANU, 'new#0#ta'), 'editMessageMedia')[0]
         assert 'Tears' not in call.text and button(call, '1')['callback_data'] == f"film#{sintel['_id']}#new#0#ta"
         call = find(await bot.press(ANU, button(call, '1')['callback_data']), 'editMessageMedia')[0]
@@ -335,7 +338,7 @@ async def everything():
             return list(bot.calls)
         first = await join(ANU)
         call = find(first, 'sendPhoto')[0]
-        assert 'Good to have you here' in call.text and words(call) == [['🤖 Start the bot'], ['❔ How to search', '🍿 New OTT films']] and isinstance(call.picture, bytes)
+        assert 'Good to have you here' in call.text and words(call) == [['🤖 Start The Bot'], ['❓ How To Search', '🔥 New OTT Movies']] and isinstance(call.picture, bytes)
         second = await join(BEN)
         assert find(second, 'sendPhoto')[0].picture != call.picture and find(second, 'delete')[0].gone == call.id  # The older welcome goes away
         assert [await seat(db, GROUP, u) for u in (ANU, BEN, 44, ANU)] == [4, 5, 6, 4]
@@ -350,7 +353,7 @@ async def everything():
         call, asked = calls[0], bot.last
         key = f'{GROUP}-{asked.id}'
         assert call.method == 'sendMessage' and call.reply == asked.id and '5 files found' in call.text and '⏳ Deleted after 10 minutes' in call.text and 'Sintel (2010)' in call.text
-        assert words(call) == [['🎞 Quality', '🌐 Language'], ['1080p · English · 1.2 GB'], ['1080p · Tamil · 1.3 GB'], ['720p · English · 666 MB'], ['720p · Tamil · 717 MB'], ['480p · English · 358 MB'], ['📥 Send all to me']]
+        assert words(call) == [['🎞 Quality', '🌐 Language'], ['1080p · English · 1.2 GB'], ['1080p · Tamil · 1.3 GB'], ['720p · English · 666 MB'], ['720p · Tamil · 717 MB'], ['480p · English · 358 MB'], ['📥 Send All To Me']]
         assert button(call, '1080p · Tamil')['url'] == 'https://t.me/Master_Test_bot?start=file_a2'
         picture = io.BytesIO()
         Image.new('RGB', (400, 600), 'navy').save(picture, 'JPEG')
@@ -384,11 +387,11 @@ async def everything():
 
         # 5. Language and quality
         call = find(await bot.press(ANU, f'lg#{key}', GROUP), 'editMessageMedia')[0]
-        assert 'Choose the language' in call.text and words(call) == [['✓ All languages'], ['English · 3', 'Tamil · 2'], ['‹ Back to the files']]
+        assert 'Choose the language' in call.text and words(call) == [['✅ All Languages'], ['English · 3', 'Tamil · 2'], ['‹ Back To Files']]
         call = find(await bot.press(ANU, f'sl#{key}#ta', GROUP), 'editMessageMedia')[0]
         assert '2 files found · Tamil' in call.text and words(call)[0] == ['🎞 Quality', '🌐 Tamil']
         call = find(await bot.press(ANU, f'ql#{key}', GROUP), 'editMessageMedia')[0]
-        assert words(call) == [['✓ All'], ['1080p · 1', '720p · 1'], ['‹ Back to the files']]
+        assert words(call) == [['✅ All'], ['1080p · 1', '720p · 1'], ['‹ Back To Files']]
         call = find(await bot.press(ANU, f'sq#{key}#720p', GROUP), 'editMessageMedia')[0]
         assert '1 file found · 720p · Tamil' in call.text and ['720p · Tamil · 717 MB'] in words(call)
         assert '2 files' not in find(await bot.press(ANU, f'sl#{key}#en', GROUP), 'editMessageMedia')[0].text
@@ -405,7 +408,7 @@ async def everything():
 
         # 6. Not found
         call = (await bot.write(ANU, 'sintal', GROUP))[0]
-        assert 'No film named “Sintal”' in call.text and words(call) == [['Sintel (2010) · English, Tamil'], ['None of these']]
+        assert 'No film named “Sintal”' in call.text and words(call) == [['Sintel (2010) · English, Tamil'], ['❌ None Of These']]
         ask, typo = f'{GROUP}-{bot.last.id}', bot.last
         assert (await bot.press(BEN, f"sg#{ask}#{sintel['_id']}", GROUP))[0].text == chat.NOT_YOURS
         calls = await bot.press(ANU, f"sg#{ask}#{sintel['_id']}", GROUP, photo=None, reply_to=typo)
@@ -416,16 +419,16 @@ async def everything():
         assert 'I can message you when it is added' in find(calls, 'sendPhoto')[0].text
         call = (await bot.write(ANU, 'Film X 2026', GROUP))[0]
         ask, asked = f'{GROUP}-{bot.last.id}', bot.last
-        assert call.method == 'sendPhoto' and isinstance(call.picture, bytes) and 'waiting' not in call.text and words(call) == [['🔍 Check spelling'], ['🔔 Tell me when it is added'], ['Close']]
-        assert 'Film+X+2026' in button(call, 'spelling')['url'] and button(call, 'Tell me')['style'] == 'success' and button(call, 'Close')['style'] == 'danger'
+        assert call.method == 'sendPhoto' and isinstance(call.picture, bytes) and 'waiting' not in call.text and words(call) == [['🔍 Check Spelling'], ['🔔 Tell Me When Added'], ['❌ Close']]
+        assert 'Film+X+2026' in button(call, 'Spelling')['url'] and button(call, 'Tell Me')['style'] == 'success' and button(call, 'Close')['style'] == 'danger'
         calls = await bot.press(ANU, f'wait#{ask}', GROUP, reply_to=asked)
         call = find(calls, 'editMessageMedia')[0]
         assert 'Anu &lt;3</b></a><b>, I will message' in call.text and isinstance(call.picture, bytes)  # Its own picture
-        assert 'I will message you when Film X (2026)' in calls[0].text and button(call, '✓ I will message you')['style'] == 'success' and '1 person is waiting' in call.text
+        assert 'I will message you when Film X (2026)' in calls[0].text and button(call, '✅ I Will Message You')['style'] == 'success' and '1 person is waiting' in call.text
         assert 'I will message you when it is added' in (await bot.press(ANU, f'wait#{ask}', GROUP))[0].text
         calls = await bot.press(BEN, f'wait#{ask}', GROUP, reply_to=asked)
         call = find(calls, 'editMessageCaption')[0]
-        assert '2 people are waiting' in call.text and may([call], '✓ I will message you')  # The message is Anu's, and Anu still waits
+        assert '2 people are waiting' in call.text and may([call], '✅ I Will Message You')  # The message is Anu's, and Anu still waits
         await people.delete_user(BEN)  # Someone who never started the bot is taken there first
         await temp.WAITS.remove(BEN, temp.WAITS.key('Film X', 2026))
         url = (await bot.press(BEN, f'wait#{ask}', GROUP, reply_to=asked))[0].url
@@ -441,7 +444,7 @@ async def everything():
         bot.calls.clear()
         assert await temp.WAITS.check() == 2 and await temp.WAITS.check() == 0
         assert {c.chat for c in bot.calls} == {ANU, BEN} and '🔔 Film X (2026) is here!' in bot.calls[0].text
-        got = button(bot.calls[0], 'Get the film')
+        got = button(bot.calls[0], 'Get The Movie')
         call = find(await bot.press(ANU, got['callback_data'], photo=None), 'sendMessage')[0]
         assert ['720p · Tamil · 38 MB'] in words(call) and button(call, '720p')['callback_data'] == 'file#x1'
         await temp.WAITS.add(ANU, 'Filmy Xy 3', None)
@@ -450,7 +453,7 @@ async def everything():
         # 9. Joining the channel first
         calls = await bot.write(ANU, '/start filep_a4')
         call = find(calls, 'sendPhoto')[0]
-        assert '🎬 Sintel (2010) · 720p · Tamil' in call.text and 'Request to join' in call.text and 'താഴെയുള്ള' in call.text and words(call) == [['📢 Join the channel, I will send the file']]
+        assert '🎬 Sintel (2010) · 720p · Tamil' in call.text and 'Request to join' in call.text and 'താഴെയുള്ള' in call.text and words(call) == [['📢 Join Channel & Get File']]
         assert button(call, 'Join')['url'] == 'https://t.me/+join' and not find(calls, 'file')
         newer = await bot.write(ANU, '/start filep_a2')  # Another film before joining: only the newest message stays
         assert find(newer, 'delete')[0].gone == call.id
@@ -460,7 +463,7 @@ async def everything():
         call, = find(bot.calls, 'file')
         assert find(bot.calls, 'delete')[0].gone == find(newer, 'sendPhoto')[0].id
         assert call.file == 'a2' and call.secure and call.text.startswith('<b>✅ Thank you for joining, Anu &lt;3!</b>\nHere is your film.\n\n<b>Sintel</b> (2010)\n1080p · Tamil · 1.3 GB')
-        assert words(call) == [['🎞 Other files', '➕ Save movie'], ['📺 Movie group', '🍿 New OTT films']]
+        assert words(call) == [['🎞 Other Files', '➕ Save Movie'], ['👥 Movie Group', '🔥 New OTT Movies']]
         bot.members[CHANNEL].add(BEN)  # Already a member, but never asked to join through the bot
         assert find(await bot.write(BEN, '/start file_a1'), 'file') and await JoinReqs().get_user(BEN)
 
@@ -471,21 +474,21 @@ async def everything():
         assert '5 files found' in call.text
         assert 'Dark' in find(await bot.press(ANU, 'of#c1', photo=False, text=None), 'sendMessage')[0].text
         calls = await bot.press(ANU, 'my#a4', photo=False, text=None)
-        assert 'Saved' in calls[0].text and button(find(calls, 'editMessageReplyMarkup')[0], '✓ Saved')['style'] == 'success'
-        assert button(find(await bot.press(ANU, 'file#a1', photo=None), 'file')[0], '✓ Saved')
+        assert 'Saved' in calls[0].text and button(find(calls, 'editMessageReplyMarkup')[0], '✅ Saved')['style'] == 'success'
+        assert button(find(await bot.press(ANU, 'file#a1', photo=None), 'file')[0], '✅ Saved')
         call = find(await bot.write(ANU, '/mylist'), 'sendPhoto')[0]
         assert '1. Sintel' in call.text
         call = find(await bot.press(ANU, button(call, '1')['callback_data']), 'editMessageMedia')[0]
         call = find(await bot.press(ANU, button(call, 'Remove')['callback_data']), 'editMessageMedia')[0]
-        assert 'no saved movies yet' in call.text and button(call, '➕ Save movies')['style'] == 'success'
+        assert 'no saved movies yet' in call.text and button(call, '➕ Save Movies')['style'] == 'success'
         # Saving straight from the empty list, and removing again
-        call = find(await bot.press(ANU, button(call, '➕ Save movies')['callback_data']), 'editMessageMedia')[0]
+        call = find(await bot.press(ANU, button(call, '➕ Save Movies')['callback_data']), 'editMessageMedia')[0]
         number = next(x for x in words(call)[0] if f'{x}. Sintel' in call.text)
         calls = await bot.press(ANU, button(call, number)['callback_data'])
         call = find(calls, 'editMessageMedia')[0]
-        assert any(c.text == 'Saved' for c in calls) and f'✅ {number}. Sintel' in call.text and button(call, f'✓ {number}')['style'] == 'success'
-        assert '1. Sintel' in find(await bot.press(ANU, button(call, '📁 My saved movies')['callback_data']), 'editMessageMedia')[0].text
-        calls = await bot.press(ANU, button(call, f'✓ {number}')['callback_data'])
+        assert any(c.text == 'Saved' for c in calls) and f'✅ {number}. Sintel' in call.text and button(call, f'✅ {number}')['style'] == 'success'
+        assert '1. Sintel' in find(await bot.press(ANU, button(call, '📁 My Saved Movies')['callback_data']), 'editMessageMedia')[0].text
+        calls = await bot.press(ANU, button(call, f'✅ {number}')['callback_data'])
         assert any(c.text == 'Removed' for c in calls) and '✅' not in find(calls, 'editMessageMedia')[0].text and not await films.saved(ANU)
         assert 'not here any more' in (await bot.press(ANU, 'sv#gone#0'))[0].text
         # A saved movie with one file comes straight away. The others show their files first.
@@ -509,7 +512,7 @@ async def everything():
         calls = await bot.press(ANU, f'all#{everything_key}', GROUP)
         assert calls[0].url.endswith(f'?start=all_{everything_key}') and not find(calls, 'file')
         bot.refuse_links = True  # Then a button takes them there
-        assert button(find(await bot.press(ANU, f'all#{everything_key}', GROUP), 'sendMessage')[0], 'Open the bot')['url'].endswith(everything_key)
+        assert button(find(await bot.press(ANU, f'all#{everything_key}', GROUP), 'sendMessage')[0], 'Open The Bot')['url'].endswith(everything_key)
         bot.refuse_links = False
         assert find(await bot.write(ANU, f'/start all_{everything_key}'), 'sendPhoto')
         bot.calls.clear()
@@ -519,19 +522,19 @@ async def everything():
 
         # Alerts
         call = find(await bot.press(ANU, 'al'), 'editMessageMedia')[0]
-        assert words(call)[:3] == [['All new films'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and may([call], '✕ Filmy Xy 3')
-        assert button(find(await bot.press(ANU, 'al#ta'), 'editMessageMedia')[0], '✓ Tamil')['style'] == 'success'
-        assert not may(find(await bot.press(ANU, 'al#all'), 'editMessageMedia'), '✓ Tamil')
+        assert words(call)[:3] == [['All New Movies'], ['Malayalam', 'Tamil'], ['Hindi', 'Telugu']] and may([call], '❌ Filmy Xy 3')
+        assert button(find(await bot.press(ANU, 'al#ta'), 'editMessageMedia')[0], '✅ Tamil')['style'] == 'success'
+        assert not may(find(await bot.press(ANU, 'al#all'), 'editMessageMedia'), '✅ Tamil')
         assert (await films.users.find_one({'_id': ANU}))['alerts'] == ['all']
-        assert not may(find(await bot.press(ANU, button(call, '✕')['callback_data']), 'editMessageMedia'), '✕')
+        assert not may(find(await bot.press(ANU, button(call, '❌')['callback_data']), 'editMessageMedia'), '❌')
         bot.calls.clear()
         assert await Alerts(films, app_start.alert_sender(bot)).check(time.time() + 9999) == 1
-        assert bot.calls[0].chat == ANU and not may(bot.calls, 'Open app') and button(bot.calls[0], 'See the new films')['callback_data'] == 'new#0#'
+        assert bot.calls[0].chat == ANU and not may(bot.calls, 'Open Movies') and button(bot.calls[0], 'See New Movies')['callback_data'] == 'new#0#'
 
         # 8. Help and all pages
         call = find(await bot.press(ANU, 'help'), 'editMessageMedia')[0]
-        assert words(call) == [['💬 Contact admin'], ['⚑ Report a problem'], ['👥 Group owners', 'ℹ️ About'], ['🏠 Home']]
-        assert may(find(await bot.press(BOSS, 'help'), 'editMessageMedia'), 'Admin tools')
+        assert words(call) == [['💬 Contact Admin'], ['🚩 Report A Problem'], ['👑 Group Owners', 'ℹ️ About'], ['🏠 Home']]
+        assert may(find(await bot.press(BOSS, 'help'), 'editMessageMedia'), 'Admin Tools')
         seen = set()
         async def visit(name):
             seen.add(name)
@@ -554,7 +557,7 @@ async def everything():
         bot.api_works = False
         ui._sent.clear()
         call = find(await bot.write(ANU, '/start'), 'plain photo')[0]
-        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🔍 Search'
+        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🔍 Search Movies'
         assert (await bot.write(ANU, 'sintel'))[0].method == 'plain photo' and button(bot.calls[0], '1080p · Tamil').callback_data == 'file#a2'
         bot.api_works = True
 
@@ -601,8 +604,8 @@ def test_colours():
         class Both(ui.Coloured, Plain):
             pass
         k = types.InlineKeyboardButton
-        rows = [[k('Imdb', 'setgs#imdb#True#1'), k('✔ On', 'setgs#imdb#True#1')], [k('Max Buttons', 'setgs#max_btn#True#1'), k('10', 'setgs#max_btn#True#1')],
-                [k('ShortLink', 'setgs#is_shortlink#False#1'), k('✘ Off', 'setgs#is_shortlink#False#1')], [k('🔐 Close', 'close_data'), k('Site', url='https://a.example')]]
+        rows = [[k('Imdb', 'setgs#imdb#True#1'), k('✅ On', 'setgs#imdb#True#1')], [k('Max Buttons', 'setgs#max_btn#True#1'), k('10', 'setgs#max_btn#True#1')],
+                [k('ShortLink', 'setgs#is_shortlink#False#1'), k('❌ Off', 'setgs#is_shortlink#False#1')], [k('❌ Close', 'close_data'), k('Site', url='https://a.example')]]
         try:
             assert (await Both().send_message(GROUP, 'x', reply_markup=types.InlineKeyboardMarkup(rows))).id == 7
             assert [[x['style'] for x in row] for row in bot.calls[0].rows] == [['primary', 'success'], ['primary', 'success'], ['primary', 'danger'], ['danger', 'primary']]

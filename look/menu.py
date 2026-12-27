@@ -12,10 +12,10 @@ PICTURE = Path(__file__).parent.parent / 'about' / 'bot.jpg'
 
 # (command, what the menu says)
 WEBSITE = ('website', bold('📺 Open Movies Website 🍿'))
-START = ('start', bold("🧐 Check if I'm alive"))
-SEARCH = ('search', bold('🔍 Search movies and series'))
-STATUS = ('status', bold('📊 Total files and users'))
-MY_LIST = ('mylist', bold('📁 My saved movies'))
+START = ('start', bold("🧐 Check If I'm Alive"))
+SEARCH = ('search', bold('🔍 Search Movies And Series'))
+STATUS = ('status', bold('📊 Total Files And Users'))
+MY_LIST = ('mylist', bold('📁 My Saved Movies'))
 
 # People see this before they press Start. At most 512 letters, and a bold letter counts as two.
 DESCRIPTION = bold('''📺 Your cinema files are here 🍿
