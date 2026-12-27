@@ -24,7 +24,7 @@ async def inline_users(query: InlineQuery):
 @Client.on_inline_query()
 async def answer(bot, query):
     """Show search results for given inline query"""
-    if query.query.strip() == fans.SHARE and query.from_user.id not in temp.BANNED_USERS:
+    if query.query.strip() in fans.SHARES and query.from_user.id not in temp.BANNED_USERS:
         return await fans.shared(query)
     chat_id = await active_connection(str(query.from_user.id))
     

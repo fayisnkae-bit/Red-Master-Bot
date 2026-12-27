@@ -299,8 +299,8 @@ async def everything():
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
-        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🎟 My Fan Card'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
-        assert button(call, 'Fan Card')['style'] == button(call, 'Search')['style'] == 'primary'
+        assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['🔮 My Mysterious Card ✨'], ['🔍 Search Movies', '🆕 New Movies'], ['🔔 My Alerts', '📁 My Saved Movies'], ['🎬 Movie Group', '🔥 New OTT Movies'], ['💡 Help', '➕ Add To Group']]
+        assert button(call, 'Mysterious')['style'] == button(call, 'Search')['style'] == 'primary'
         site_call = find(await bot.write(BOSS, '/website'), 'sendMessage')[0]  # The website is in the menu
         assert button(site_call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(site_call, 'Open Movie')['style'] == 'danger'
         assert button(call, 'Help')['style'] == button(call, 'Add To Group')['style'] == 'danger'
@@ -570,7 +570,7 @@ async def everything():
         bot.api_works = False
         ui._sent.clear()
         call = find(await bot.write(ANU, '/start'), 'plain photo')[0]
-        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🎟 My Fan Card' and call.rows[1][0].text == '🔍 Search Movies'
+        assert 'Guest: Anu' in call.text and call.rows[0][0].text == '🔮 My Mysterious Card ✨' and call.rows[1][0].text == '🔍 Search Movies'
         assert (await bot.write(ANU, 'sintel'))[0].method == 'plain photo' and button(bot.calls[0], '1080p · Tamil').callback_data == 'file#a2'
         bot.api_works = True
 
@@ -774,7 +774,7 @@ def test_fan_card():
             assert 'Welcome, Ben!' in call.text and words(call)[:2] == [['📤 Share My Card'], ['🎬 Join Movie Group']] and draws[-1][:3] == ('BEN', 'M5', 1)
             assert not [c for c in calls if c.chat == ANU]  # Nothing is sent to the friend who shared
             call, = find(await bot.write(BEN, '/start fan_4'), 'sendPhoto')
-            assert 'YOUR MOVIE FAN CARD' in call.text
+            assert 'YOUR MYSTERIOUS CARD' in call.text
             call, = find(await bot.write(ANU, '/start fan_5'), 'sendPhoto')  # Not new: their own card, with the news
             assert 'Ben joined with your card!' in call.text and 'You are: Seat Kicker' in call.text and 'Secret name opened' in call.text and draws[-1][2:5] == (2, 0, 1)
             call, = find(await bot.write(ANU, '/start fan_4'), 'sendPhoto')  # Their own link

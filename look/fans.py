@@ -15,7 +15,8 @@ from .store import seat
 from .ui import GREEN, RED, b, name_of
 
 logger = logging.getLogger(__name__)
-SHARE = 'My Fan Card'  # What the share button writes after the bot's name in the other chat
+SHARE = 'My Mysterious Card'  # What the share button writes after the bot's name in the other chat
+SHARES = SHARE, 'My Fan Card'  # Older cards write the older name
 NAMES = (('Popcorn Thief', '🍿'), ('Seat Kicker', '🦵'), ('Loud Laugher', '😂'), ('Movie Star', '😎'), ('Cinema Boss', '👑'))  # One for each level
 TOP = len(NAMES)
 fans = db.bot_fans
@@ -65,7 +66,7 @@ def words(friends, news, movies=0):
     """Who the person is, what is new since the last look at the card, and what comes next."""
     now = level(friends)
     name, sign = NAMES[now - 1]
-    text = '<b>🎟 YOUR MOVIE FAN CARD</b>\n\n'
+    text = '<b>🔮 YOUR MYSTERIOUS CARD</b>\n\n'
     if news:
         first, more = name_of(SimpleNamespace(first_name=news[0])), len(news) - 1
         text += f"🎉 {first}{f' and {more} more friend' + 's' * (more > 1) if more else ''} joined with your card!\n"
@@ -91,7 +92,7 @@ async def show(client, user, new=False, message=None):
     if await can_share():
         share = b('📤 Share My Card', share=SHARE, style=GREEN)
     else:
-        share = b('📤 Share My Card', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🎟 Get your own free Movie Fan Card')}")
+        share = b('📤 Share My Card', style=GREEN, url=f"https://t.me/share/url?url={quote(bot_link(f'fan_{number}'), safe='')}&text={quote('🔮 Get your own free Mysterious Card')}")
     if new:
         text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nShare your card to get a better name! 😄\n\n✍️ Now write a movie name.'
         rows = [[share], [b('🎬 Join Movie Group', url=GRP_LNK)], [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
@@ -117,7 +118,7 @@ async def shared(query):
     rows = [[b('🎟 Get Your Own Card', url=bot_link(f"fan_{fan['seat']}"), style=GREEN)], [b('🎬 Join Movie Group', url=GRP_LNK)]]
     try:
         await ui._call('answerInlineQuery', {'inline_query_id': str(query.id), 'cache_time': 0, 'is_personal': True, 'results': [
-            {'type': 'photo', 'id': 'card', 'photo_file_id': fan['file'], 'title': '🎟 My Fan Card', 'caption': text, 'parse_mode': 'HTML',
+            {'type': 'photo', 'id': 'card', 'photo_file_id': fan['file'], 'title': '🔮 My Mysterious Card', 'caption': text, 'parse_mode': 'HTML',
              'reply_markup': {'inline_keyboard': [[{**x, 'style': ui.colour(x)} for x in row] for row in rows]}}]})
     except ui.Refused as e:
         logger.warning(f'A coloured fan card was not shared ({e}). Sharing a plain one.')

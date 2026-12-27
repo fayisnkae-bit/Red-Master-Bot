@@ -156,7 +156,7 @@ def _fan(name, seat, level, movies, friends, title):
     image = Image.open(PICTURES / 'fan.jpg').convert('RGB')
     draw = ImageDraw.Draw(image)
     draw.text((110, 170), 'MASTER 4.0', font=_font(84), fill=PALE, anchor='ls')
-    draw.text((110, 270), 'MOVIE FAN CARD', font=_font(68), fill='white', anchor='ls')
+    draw.text((110, 270), 'MYSTERIOUS CARD', font=_font(68), fill='white', anchor='ls')
     draw.text((104, 650), name, font=_fit(name, 280, 1640, 96), fill='white', anchor='ls')
     draw.text((110, 800), title, font=_font(110), fill=PALE, anchor='ls')
     for x, number, word in ((110, movies, 'MOVIE'), (500, friends, 'FRIEND')):
