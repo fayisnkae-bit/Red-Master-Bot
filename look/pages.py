@@ -1,13 +1,13 @@
 """The bot's pages in a private chat: welcome, help, and the pages for group owners and admins."""
 from info import ADMINS, APP_ADMIN, APP_MODE, APP_URL, CHNL_LNK, GRP_LNK
 from utils import temp
-from .ui import RED, b, bold, name_of, send_keys
+from .ui import RED, b, bold, name_of
 
 ADMIN = f'https://t.me/{APP_ADMIN}'
 
 
 OPEN = '📺 Open Movies Website 🍿'
-BELOW = '📺 Open Movie Website 🍿'  # Under the typing box
+BELOW = '📺 Open Movie Website 🍿'  # Some people still have this button under the typing box. It writes these words.
 
 
 def may_use_app(user_id):
@@ -28,17 +28,6 @@ def home(user):
         [b('🔔 My alerts', 'al'), b('📁 My saved movies', 'mine#0#')] if listed else [],
         [b('📺 Movie group', url=GRP_LNK), b('🍿 New OTT films', url=CHNL_LNK)],
         [b('❔ Help', 'help', style=RED), b('➕ Add to group', url=f'https://t.me/{temp.U_NAME}?startgroup=true', style=RED)]]
-
-
-async def button_below(user):
-    """The website's button under the typing box. Telegram adds it only together with a message, and takes it away when that
-    message is deleted, so each person gets one small message, once. The button writes its words, and the answer opens the app:
-    Telegram does not tell the app who someone is when it is opened from there directly."""
-    if not may_use_app(user.id):
-        return
-    people = temp.APP.users
-    if not (await people.find_one({'_id': user.id}) or {}).get('button') and await send_keys(user.id, '🍿', BELOW):
-        await people.update_one({'_id': user.id}, {'$set': {'button': True}}, upsert=True)
 
 
 def website(user, private):

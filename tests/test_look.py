@@ -62,10 +62,7 @@ class Bot:
             return web.json_response({'ok': False, 'description': 'Bad Request'}, status=400)
         fields = {k: v for k, v in form.items() if k != 'photo' or isinstance(v, str)}
         media = json.loads(fields['media']) if 'media' in fields else {}
-        markup = json.loads(fields['reply_markup'])
-        if 'keyboard' in markup:  # The button under the typing box
-            return web.json_response({'ok': True, 'result': {'message_id': self.note('keys', chat=int(fields['chat_id']), text=fields['text'], rows=markup['keyboard'], markup=markup).id}})
-        rows = markup['inline_keyboard']
+        rows = json.loads(fields['reply_markup'])['inline_keyboard']
         assert all(row for row in rows)
         for x in (x for row in rows for x in row):
             assert len(x.get('callback_data', '').encode()) <= 64 and x['text'] and x.get('style') in ('primary', 'success', 'danger'), x
@@ -207,11 +204,9 @@ async def everything():
         assert '👤 Guest: Boss\n' in call.text and '𝗚𝘂𝗲𝘀𝘁' in call.sent and words(call) == [['📺 Open Movies Website 🍿'], ['🔍 Search', '🆕 New films'], ['🔔 My alerts', '📁 My saved movies'], ['📺 Movie group', '🍿 New OTT films'], ['❔ Help', '➕ Add to group']]
         assert button(call, 'Open Movie')['web_app']['url'] == 'https://app.example/app' and button(call, 'Open Movie')['style'] == 'danger' and button(call, 'Search')['style'] == 'primary'
         assert button(call, 'Help')['style'] == button(call, 'Add to group')['style'] == 'danger'
-        # The website's button under the typing box, only for people who may use the website
-        keys = find(bot.calls, 'keys')[0]
-        assert keys.rows == [[{'text': '📺 Open Movie Website 🍿', 'style': 'success'}]] and keys.markup['is_persistent'] and '🍿' in keys.text and not find(await bot.write(BOSS, '/start'), 'keys')  # Only once
-        assert len(await bot.write(BOSS, keys.rows[0][0]['text'])) == 1 and button(bot.calls[0], 'Open Movies')['web_app']
-        assert not find(await bot.write(BOSS, '/start help'), 'keys') and not find(await bot.write(ANU, '/start hi'), 'keys')
+        # Start is one message. The button some people still have under the typing box keeps working.
+        assert [c.method for c in await bot.write(BOSS, '/start')] == ['sendPhoto']
+        assert len(await bot.write(BOSS, '📺 Open Movie Website 🍿')) == 1 and button(bot.calls[0], 'Open Movies')['web_app']
         call = find(await bot.write(ANU, '/start'), 'sendPhoto')[0]
         assert 'Anu &lt;3' in call.text and not may([call], 'Open Movies Website') and may([call], 'My alerts') and call.picture == 'known'  # Uploaded once
         assert find(await bot.write(ANU, '/start hi'), 'sendPhoto') and 'Write the movie name here' in find(await bot.write(ANU, '/start help'), 'sendPhoto')[0].text

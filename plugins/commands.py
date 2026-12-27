@@ -65,8 +65,6 @@ async def start(client, message, joined=None):
         await ui.send(client, user.id, *pages.website(user, True))
         return
     if data in ('', 'hi', 'subscribe', 'error', 'okay', 'help'):
-        if data != 'help':
-            await pages.button_below(user)
         photo, text, rows = pages.page('help' if data == 'help' else 'start', user)
         await ui.send(client, user.id, text, rows, photo)
         return
