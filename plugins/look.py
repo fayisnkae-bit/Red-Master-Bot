@@ -153,7 +153,7 @@ async def my_card(client, message):
     await fans.show(client, message.from_user)
 
 
-@Client.on_callback_query(filters.regex(r'^card$'))
+@Client.on_callback_query(filters.regex(r'^(card$|opencard#)'))  # opencard: closed cards that are still in people's chats
 async def open_card(client, query):
     ui.soon(query.answer())
     await fans.show(client, query.from_user, message=query.message)
