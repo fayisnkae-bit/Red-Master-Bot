@@ -21,6 +21,7 @@ NAMES = (('Popcorn Thief', '🍿'), ('Seat Kicker', '🦵'), ('Loud Laugher', '�
 TOP = len(NAMES)
 # Telegram puts the link above these words. It sends them as plain text, so the letters themselves are bold.
 INVITE = bold('🍿 MOVIE NIGHT? 🎬\n\n🎟 Your free movie card is waiting\n🔍 Write a movie name, get your file\n👆 Tap the link and press START')
+TYPE = '✍️ Type a movie or series name here to get your file\nFor example: Tears of Steel 2012'  # For everyone who comes with a friend's link
 fans = db.bot_fans
 
 
@@ -107,10 +108,12 @@ async def show(client, user, new=False, link=''):
     share = b('📤 Invite Your Friends', style=GREEN, url=invite_link(number, INVITE))
     group = [b('🎬 Join Movie Group', url=GRP_LNK)]
     if new:
-        text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nInvite a friend to get a better name! 😄\n\n✍️ Now write a movie name.'
+        text = f'<b>Welcome, {name_of(user)}! 🎟</b>\n\nEveryone starts as a {NAMES[0][0]} {NAMES[0][1]}\nInvite a friend to get a better name! 😄\n\n{TYPE}'
         rows = [[share], group, [b(OPEN, app=APP_URL, style=RED)] if may_use_app(user.id) else []]
     else:
-        text, rows = words(friends, fan.get('news', []), movies), [[share], group if link and link != str(number) else [], [b('‹ Back', 'start')]]
+        text, rows = words(friends, fan.get('news', []), movies), [[share], [b('‹ Back', 'start')]]
+        if link and link != str(number):
+            text, rows = f'{text}\n\n{TYPE}', [[share], group, rows[-1]]
     picture = look, lambda: draw.fan(*card)
 
     async def put():
