@@ -901,6 +901,21 @@ def test_pictures_are_remembered():
             await restart()
             await ui.send(bot, ANU, 'x', [], 'welcome')
             assert bot.calls[0].picture == 'known'
+
+            class Real:  # Telegram does not answer, so Pyrogram sends. It cannot read the remembered id, it needs the picture.
+                got = []
+
+                async def send_photo(self, photo, **more):
+                    self.got.append(photo.read())
+                    return N(id=8, photo=None)
+
+                async def edit_message_media(self, chat_id, message_id, media, reply_markup=None):
+                    self.got.append(media.media.read())
+            ui._state['off_until'] = time.time() + 60
+            assert 'welcome' in ui._sent and (await ui.send(Real(), ANU, 'x', [], 'welcome')).id == 8
+            await ui.edit(Real(), N(id=8, chat=N(id=ANU), photo=True, text=None), 'x', [], 'welcome')
+            assert len(Real.got) == 2 and all(Real.got)
+            ui._state['off_until'] = 0
             await shelf.update_many({}, {'$set': {'version': 1}})  # The pictures changed
             await restart()
             await ui.send(bot, ANU, 'x', [], 'welcome')

@@ -252,9 +252,8 @@ async def _bytes(source):
 
 
 async def _for_pyrogram(photo):
-    name, source = _picture(photo)
-    if name in _sent:
-        return _sent[name]
+    """Always the picture itself: Pyrogram cannot read the file ids in `_sent` that Telegram gave for coloured messages."""
+    _, source = _picture(photo)
     source = io.BytesIO(await _bytes(source))
     source.name = 'photo.jpg'
     return source
