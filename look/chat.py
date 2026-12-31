@@ -350,6 +350,8 @@ async def film_list(kind, user, page=0, lang=''):
     saved = await films.saved(user.id) if kind in ('mine', 'add') else []
     if kind == 'mine':
         everything = [f for f in everything if f['_id'] in saved]
+    else:  # These lists are for movies. Series are found by their name.
+        everything = [f for f in everything if not f.get('series')]
     langs = [x for x in LANGUAGES if any(x in films.langs(f) for f in everything)]
     chosen = [f for f in everything if not lang or lang in films.langs(f)]
     pages = max(1, -(-len(chosen) // PER_LIST))
@@ -387,7 +389,7 @@ async def film_list(kind, user, page=0, lang=''):
 
 def new_languages(now):
     films = temp.APP
-    langs = [x for x in LANGUAGES if any(x in films.langs(f) for f in films.shown() if f['files'] and f['getfile'])]
+    langs = [x for x in LANGUAGES if any(x in films.langs(f) for f in films.shown() if f['files'] and f['getfile'] and not f.get('series'))]
     buttons = [b(('✅ ' if x == now else '') + LANGUAGES[x], f'new#0#{x}') for x in langs]
     return [[b(('' if now else '✅ ') + 'All Languages', 'new#0#')], *(buttons[i:i + 2] for i in range(0, len(buttons), 2)),
             [b('‹ Back', f'new#0#{now}')]]

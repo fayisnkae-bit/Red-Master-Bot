@@ -182,7 +182,8 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
         if not films.tmdb:
             raise Problem('Film details are not switched on yet.')
         year = str(data.get('year') or '')
-        return {'films': await films.tmdb.options(str(data.get('title') or '')[:120], int(year) if year.isdigit() else None)}
+        film = films.films.get(data.get('id')) if isinstance(data.get('id'), str) else None
+        return {'films': await films.tmdb.options(str(data.get('title') or '')[:120], int(year) if year.isdigit() else None, bool(film and film.get('series')))}
 
     @ask('admin/save', admin=True)
     async def admin_save(user, data, boss):

@@ -20,7 +20,10 @@ WORD_TO_LANG = {word: code for code, words in LANGS.items() for word in words}
 QUALITY = re.compile(r'\b(2160|1440|1080|720|576|540|480|360|240)\s?p\b', re.I)
 FOUR_K = re.compile(r'\b(4k|uhd)\b', re.I)
 YEAR = re.compile(r'\b(19\d\d|20[0-4]\d)\b')
-SERIES = re.compile(r'\b(s\d{1,2}\s?(e|ep)\s?\d{1,3}|s\d{1,2}|season\s?\d+|episode\s?\d+|ep\s?\d+)\b', re.I)
+SERIES = re.compile(r'\b(s\d{1,2}\s?(e|ep)\s?\d{1,4}|s\d{1,2}|season\s?\d+|episode\s?\d+|ep\s?\d+)\b', re.I)
+EPISODE = re.compile(r'\b(?:s|season)\s*(?P<s>\d{1,2})(?:\s*(?:e|ep|episode)\s*(?P<e>\d{1,4}))?\b|\b(?:ep|episode)\s*(?P<only>\d{1,4})\b', re.I)
+# "S01 EP(01-06)" and "S01E01-E06". "S01E01 10bit" is one episode.
+UNTIL = re.compile(r'\s*(?:(?:e|ep)\s*(\d{1,4})|(\d{2,4}))\b(?!\s*(?:bit|fps|p\b))', re.I)
 VIDEO_EXT = re.compile(r'\b(mkv|mp4|avi|mov|webm|m4v|ts)$', re.I)
 # "Malayalam 720p English Subtitles" is a Malayalam film. In "Hindi ESubs" the film is in Hindi.
 SUBTITLES = re.compile(r'\b(?:' + '|'.join(WORD_TO_LANG) + r')\s+sub(?:s|title|titles|bed)?\b', re.I)
@@ -38,6 +41,28 @@ def norm(title):
     """Films with the same norm() are the same film: case, spaces and marks don't matter."""
     text = title.lower().replace('&', ' and ')
     return re.sub(r'[\W_]+', '', text)
+
+
+def series_key(title):
+    """All seasons of a series go together. The year is left out, because each season's files can have their own."""
+    return '#series:' + norm(title)
+
+
+def episode(text):
+    """(season, episode, last episode) of "S01E02". The episode is None for a whole season."""
+    found = EPISODE.search(text)
+    if not found:
+        return 1, None, None
+    first = found['e'] or found['only']
+    last = None
+    if first:
+        until = UNTIL.match(text, found.end())
+        # Without an "E" before it, the second number counts only after "EP": "S01 EP01 06".
+        if until and (until[1] or re.search(r'ep(isode)?\s*\d+$', found.group(), re.I)):
+            last = int(until[1] or until[2])
+        first = int(first)
+        last = last if last and first < last < first + 200 else None
+    return int(found['s'] or 1), first, last
 
 
 def film_key(title, year):
@@ -60,11 +85,18 @@ def languages(text):
 
 def parse(name, caption=''):
     # The bot saves "@Some_channel" as "@Some channel". The caption often still has the full tag.
+    # A caption such as "@Some_channel_Leo_2023_720p" doesn't show where the channel's name ends, so the film's name isn't sure.
+    unsure = False
     for tag in re.findall(r'@\w+', caption or ''):
+        words = ' '.join(tag[1:].replace('_', ' ').split())
+        if len(tag) > 33 or any(p.search(words) for p in (YEAR, QUALITY, SERIES)):
+            unsure = unsure or words.lower() in re.sub(r'[_\s]+', ' ', name or '').lower()
+            continue
         name = re.sub(re.escape(tag.replace('_', ' ')) + r'(?!\w)', ' ', name or '', flags=re.I)
     text = re.sub(r'\s+', ' ', re.sub(r'[_.+-]', ' ', re.sub(r'@\w+', ' ', name or ''))).strip()
     # "Leo 2023 [Tamil + Hindi]". Brackets at the start hold a channel's name, such as "[Tamil Films]".
     boxed = [code for m in BRACKETS.finditer(text) if m.start() for _, code in languages(m.group(1) or m.group(2) or '')]
+    whole = re.sub(r'\s+', ' ', re.sub(r'[\[\](){}]', ' ', text))  # "[S01 E01] Dark"
     clean = re.sub(r'\s+', ' ', JUNK.sub(' ', text)).strip()
     text = clean or text
     quality = QUALITY.search(text)
@@ -102,8 +134,12 @@ def parse(name, caption=''):
             before.insert(0, code)
     title = ' '.join(words)
     langs = list(dict.fromkeys(before + langs + boxed))
-    title = re.sub(r'\s+', ' ', title).strip(' -–|,:')
-    series = bool(SERIES.search(flat))
+    title = re.sub(r'\s+', ' ', title).strip(' -–|,:[]{}')
+    series = bool(SERIES.search(whole))
     good = bool(re.search(r'[^\W\d_]', title) or (title and year)) and not CAMERA.match(title)
+    # A language or "mkv" alone is what is left when the name is missing.
+    good = good and not unsure and not VIDEO_EXT.fullmatch(title) and not (not year and title.lower() in WORD_TO_LANG)
+    season, first, last = episode(whole) if series else (None, None, None)
     return {'title': title, 'year': int(year.group()) if year else None, 'quality': q, 'langs': langs,
-            'series': series, 'clear': good and not series}
+            'series': series, 'named': good, 'clear': good and not series,
+            'season': season, 'episode': first, 'last': last}

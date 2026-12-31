@@ -54,7 +54,7 @@ class Play:
         """Films people can open and get. Two films with one name would make a puzzle unfair, so only one counts."""
         names = {}
         for film in self.films.shown():
-            if film['files']:
+            if film['files'] and not film.get('series'):
                 names.setdefault(self.films.title(film).lower(), film)
         return list(names.values())
 

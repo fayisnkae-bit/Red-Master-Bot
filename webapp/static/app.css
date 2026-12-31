@@ -200,3 +200,13 @@ textarea { font: inherit; color: inherit; width: 100%; border: 0; border-radius:
 .about { min-height: 44px; }
 .about .cap { font-size: 17px; }
 .clue.low { height: 300px; }
+
+/* Series */
+.title { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px 8px; }
+section > .title h2 { padding: 0; }
+.title button { min-height: 44px; color: var(--ice); font-weight: 600; font-size: 15px; }
+.seasons { padding: 0; }
+.episodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; margin-top: 10px; max-height: 264px; overflow-y: auto; scrollbar-width: none; }
+.episodes button { min-height: 48px; border-radius: 12px; background: var(--soft); font-size: 16px; font-weight: 600; white-space: nowrap; }
+.episodes .on { background: #fff; color: #07090d; }
+.episodes .whole { grid-column: 1 / -1; }

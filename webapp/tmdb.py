@@ -35,23 +35,26 @@ class TMDB:
         if self.session:
             await self.session.close()
 
-    async def options(self, title, year=None):
+    async def options(self, title, year=None, tv=False):
         """Films that may be the one named, for an admin to pick from."""
         params = {'query': title, 'include_adult': 'false'}
         if year:
-            params['year'] = str(year)
-        found = (await self.get('/search/movie', **params) or {}).get('results', [])
+            params['first_air_date_year' if tv else 'year'] = str(year)
+        path = '/search/tv' if tv else '/search/movie'
+        found = (await self.get(path, **params) or {}).get('results', [])
         if year and not found:
-            params.pop('year')
-            found = (await self.get('/search/movie', **params) or {}).get('results', [])
-        return [{'id': f['id'], 'title': f.get('title') or '', 'original': f.get('original_title') or '',
-                 'year': (f.get('release_date') or '')[:4], 'poster': f.get('poster_path') or '',
+            params.pop('first_air_date_year' if tv else 'year')
+            found = (await self.get(path, **params) or {}).get('results', [])
+        return [{'id': f['id'], 'title': f.get('name' if tv else 'title') or '', 'original': f.get('original_name' if tv else 'original_title') or '',
+                 'year': (f.get('first_air_date' if tv else 'release_date') or '')[:4], 'poster': f.get('poster_path') or '',
                  'lang': f.get('original_language') or ''} for f in found[:8]]
 
-    async def match(self, title, year=None, langs=()):
+    async def match(self, title, year=None, langs=(), tv=False):
         """The TMDB id of the named film, or None when it is not sure."""
         sure = []
-        for f in await self.options(title, year):
+        if tv:  # The year in a file's name can be the season's, not the first one's.
+            year = None
+        for f in await self.options(title, year, tv):
             score = max(alike(title, f['title']), alike(title, f['original']))
             if year:
                 if not f['year'] or abs(int(f['year']) - year) > 1 or score < 0.8:
@@ -64,9 +67,11 @@ class TMDB:
             return None
         return max(sure, key=lambda x: x[0])[1]
 
-    async def details(self, film_id):
-        f = await self.get(f'/movie/{int(film_id)}', append_to_response='videos,credits,release_dates,translations,images',
+    async def details(self, film_id, tv=False):
+        f = await self.get(f"/{'tv' if tv else 'movie'}/{int(film_id)}", append_to_response='videos,credits,translations,images' + ('' if tv else ',release_dates'),
                            include_video_language='en,ml,hi,kn,te,ta,null', include_image_language='null')
+        if f and tv:
+            f = {**f, 'title': f.get('name'), 'release_date': f.get('first_air_date')}
         return self.shape(f) if f else None
 
     @staticmethod

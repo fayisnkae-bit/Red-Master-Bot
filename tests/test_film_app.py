@@ -67,6 +67,94 @@ def test_channel_tag_and_old_film():
     assert parse('Highland Road 2027 720p', 'Join @High and @Road_x')['title'] == 'Highland Road'
 
 
+@pytest.mark.parametrize('name,title,season,first,last', [
+    ('Night Road S01E02 720p mkv', 'Night Road', 1, 2, None),
+    ('[S01 E03] Night Road [720p] [Dual Audio] mkv', 'Night Road', 1, 3, None),
+    ('Night Road [S02E01] 720p', 'Night Road', 2, 1, None),
+    ('Night Road S01 EP01 06 720p', 'Night Road', 1, 1, 6),
+    ('Night Road S01E01 E06 720p', 'Night Road', 1, 1, 6),
+    ('Night Road S01E01 10 bit 720p', 'Night Road', 1, 1, None),
+    ('Night Road Season 2 Episode 3', 'Night Road', 2, 3, None),
+    ('Night Road Ep 173', 'Night Road', 1, 173, None),
+    ('Night Road S02 Tamil 720p', 'Night Road', 2, None, None),
+])
+def test_episodes(name, title, season, first, last):
+    got = parse(name)
+    assert (got['title'], got['season'], got['episode'], got['last'], got['named'], got['clear']) == (title, season, first, last, True, False)
+
+
+def test_missing_names():
+    # The caption's tag runs on into the film's name, so nobody can say where the name starts.
+    name, caption = '@Some Films Night Road 2024 1080p Tamil Telugu mkv', '@Some_Films_Night_Road_2024_1080p_Tamil___Telugu___mkv'
+    got = parse(name, caption)
+    assert 'Night Road' in got['title'] and not got['named'] and not got['clear']
+    assert not parse('mkv')['named'] and not parse('[Some] [1080p] Telugu mkv')['named'] and parse('Tamil 2024 720p')['named']
+    assert parse('Night Road 2024 720p', 'From @Some_720p_films')['clear']
+
+
+@needs_db
+def test_series():
+    async def work():
+        tv = {**raw_film(1, '', 2020), 'name': 'Night Road', 'first_air_date': '2020-01-01'}
+        async with World(FakeTMDB([raw_film(1, 'Highland Road', 2027)], series=[tv]), auto=True) as w:
+            await w.add('m', 'Highland Road 2027 720p mkv')
+            for i, name in enumerate(['Night Road S02E01 720p mkv', 'night.road.2021.S01E10.720p.mkv', 'Night Road S01E02 1080p Tamil mkv',
+                                      'Night Road S01E02 480p Tamil mkv', 'Night Road S01 720p mkv']):
+                await w.add(f's{i}', name)
+            await w.films.sync()
+            await w.films.look_up()                # film 1 and series 1 are two different things on TMDB
+            home = await w.ask('home')
+            card, = home['series']
+            assert (card['title'], card['series'], card['poster']) == ('Night Road', 2, '/p.jpg')
+            assert [f['title'] for f in home['week']] == ['Highland Road'] and 'series' not in home['week'][0]
+            page = await w.ask('film', {'id': card['id']})
+            assert [(f['s'], f['e'], f['q']) for f in page['files']] == [(1, None, '720p'), (1, 2, '480p'), (1, 2, '1080p'), (1, 10, '720p'), (2, 1, '720p')]
+            assert (await w.ask('get', {'id': card['id'], 'file': page['files'][3]['id']}))['sent'] and w.sent == [(5, 's1')]
+            only = await w.ask('search', {'genre': -1})
+            assert [f['title'] for f in only['films']] == ['Night Road'] and only['series']
+            await w.add('s9', 'Night Road S03E01 720p mkv')
+            await w.films.sync()
+            assert (await w.ask('home'))['series'][0]['series'] == 3
+            await w.films.edit({'id': card['id'], 'title': 'Night Roads', 'show': True, 'getfile': True})
+            await w.add('s10', 'Night Roads S03E02 720p mkv')
+            await w.films.sync()
+            assert len(w.films.films) == 2
+    run(work)
+
+
+@needs_db
+def test_mixed_names_come_apart():
+    """Films an older reader mixed under "mkv", and episodes it kept one by one."""
+    async def work():
+        async with World(auto=True) as w:
+            wrong = '@Some Films Night Road 2024 1080p Tamil mkv', '@Some_Films_Night_Road_2024_1080p___Tamil_mkv'
+            names = {'a': ('[S01 E01] We Are Here [720p] mkv', ''), 'b': ('Rain Road 2026 720p mkv', ''), 'c': wrong, 'd': ('Dark Hill S01E01 720p mkv', ''),
+                     'e': ('Dark Hill S01E02 720p mkv', ''), 'h': ('Hidden S01E01 720p mkv', ''), 'k': ('Secret Hill 2020 720p mkv', '')}
+            for i, (name, caption) in names.items():
+                await w.db.andi.insert_one({'_id': i, 'file_name': name, 'caption': caption, 'file_size': 1, 'mime_type': 'video/mp4', 'file_type': 'document'})
+            file = lambda i: {'id': i, 'q': '720p', 'langs': [], 'size': 1, 'name': names[i][0]}
+            old = [dict(title='mkv', keys=['mkv:'], files=[file('a'), file('b'), file('c')], state='shown'), dict(title='Dark Hill', keys=['file:1'], files=[file('d')], state='check'),
+                   dict(title='Dark Hill', keys=['file:2'], files=[file('e')], state='check'), dict(title='x', keys=['x:'], files=[file('h'), file('k')], state='hidden')]
+            for o in old:
+                await w.db.app_films.insert_one(Films.blank(**o))
+            await w.films.load()
+            first = next(f['_id'] for f in w.films.films.values() if f['title'] == 'mkv')
+            await w.films.save(5, first, True)
+            for turn in range(2):
+                if turn:                                   # after a restart, everything is the same
+                    await w.films.load()
+                    w.films.auto, w.films.counts = True, None
+                await w.films.sync()
+                got = sorted((f['title'], f['state'], sorted(x['id'] for x in f['files'])) for f in w.films.films.values())
+                assert got == [('Dark Hill', 'shown', ['d', 'e']), (parse(*wrong)['title'], 'check', ['c']), ('Rain Road', 'shown', ['b']),
+                               ('We Are Here', 'shown', ['a']), ('x', 'hidden', ['h', 'k'])], got
+                assert await w.db.app_films.count_documents({}) == 5
+            assert all(f['told'] for f in w.films.shown())     # nobody gets a message about files that were here before
+            kept = (await w.ask('mine'))['films']
+            assert len(kept) == 1
+    run(work)
+
+
 @needs_db
 def test_names_are_read_again():
     async def work():
@@ -112,13 +200,15 @@ def raw_film(film_id, title, year, lang='ml', trailer='abcdefghijk'):
 
 
 class FakeTMDB(TMDB):
-    def __init__(self, films=(), broken=False):
+    def __init__(self, films=(), broken=False, series=()):
         super().__init__('key')
-        self.raw, self.broken = {f['id']: f for f in films}, broken
+        self.raw, self.broken, self.series = {f['id']: f for f in films}, broken, {f['id']: f for f in series}
 
     async def get(self, path, **params):
         if self.broken:
             raise RuntimeError('TMDB answered 500')
+        if '/tv' in path:
+            return {'results': list(self.series.values())} if path == '/search/tv' else self.series.get(int(path.split('/')[-1]))
         if path == '/search/movie':
             words = params['query'].lower().split()[0]
             return {'results': [f for f in self.raw.values() if words in f['title'].lower() and ('year' not in params or f['release_date'][:4] == params['year'])]}
