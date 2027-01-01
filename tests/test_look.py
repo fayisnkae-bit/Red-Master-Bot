@@ -297,7 +297,7 @@ async def everything():
         films = temp.APP
         await films.sync()
         sintel = next(f for f in films.films.values() if f['title'] == 'Sintel')
-        assert len(films.shown()) == 3  # Two films and a series
+        assert len(films.shown()) == 2  # The series waits for an admin
 
         # 1. Welcome
         call = find(await bot.write(BOSS, '/start'), 'sendPhoto')[0]
@@ -510,14 +510,7 @@ async def everything():
         assert find(await bot.press(ANU, data[films.title(single)]), 'file')[0].file == single['files'][0]['id']
         await films.save(ANU, single['_id'], False)
         await films.save(ANU, sintel['_id'], False)
-        assert "can’t be saved" in (await bot.press(ANU, 'my#gone'))[0].text
-        await bot.press(ANU, 'my#c1')  # An episode saves its series, which opens with the episodes in order
-        dark = next(f for f in films.films.values() if f['series'])
-        assert await films.saved(ANU) == [dark['_id']]
-        call = next(c for c in await bot.press(ANU, f"film#{dark['_id']}#mine#0#") if getattr(c, 'buttons', None) or c.method.startswith('edit'))
-        shown = str(words(call))
-        assert 0 < shown.index('S01E01') < shown.index('S01E02')
-        await films.save(ANU, dark['_id'], False)
+        assert "can’t be saved" in (await bot.press(ANU, 'my#c1'))[0].text
 
         # Send all
         await bot.write(ANU, 'sintel tamil', GROUP)

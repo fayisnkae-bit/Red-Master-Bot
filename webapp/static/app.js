@@ -153,7 +153,7 @@ const VIEWS = {
     const l = S.list; if (!l) return '<div class="empty"></div>';
     const note = !l.tmdb ? '<p class="names" style="padding-bottom:14px">Posters, stories and trailers are not switched on yet. They need the TMDB key.</p>' : '';
     const help = { waiting: 'No films are waiting.', check: 'No files to check. A file comes here when its name is unclear.', shown: 'No films in the app yet.', hidden: 'No hidden films.' };
-    return note + (l.films.length ? l.films.map((f) => `<div class="item">${art(f)}<div class="what"><button class="what" data-do="edit" data-id="${esc(f.id)}"><strong>${esc(f.title)}${f.tonight ? ' ★' : ''}</strong><span class="sub">${esc([f.year, langs(f), f.files.length ? f.files.length + (f.files.length === 1 ? ' file' : ' files') : 'No file'].filter(Boolean).join(' · '))}</span>${f.state === 'check' ? `<span class="names">${esc(f.files.map((x) => x.name).join(', '))}</span>` : ''}</button><div class="tiny">${f.state === 'shown' ? `<button class="glass" data-do="hide" data-id="${esc(f.id)}">Hide</button>` : f.state === 'check' ? '' : `<button class="main" data-do="show" data-id="${esc(f.id)}">Show</button>`}${pic(f.poster, 'w92') || f.state === 'check' ? '' : `<button class="glass" data-do="rowPoster" data-id="${esc(f.id)}">Add poster</button>`}<button class="glass" data-do="edit" data-id="${esc(f.id)}">${f.state === 'check' ? 'Choose the film' : 'Edit'}</button></div></div></div>`).join('') + (l.total > l.films.length ? `<p class="names">Showing ${l.films.length} of ${l.total}. Search to find others.</p>` : '') : `<p class="empty">${S.aq ? 'No film found.' : help[S.state]}</p>`);
+    return note + (l.films.length ? l.films.map((f) => `<div class="item">${art(f)}<div class="what"><button class="what" data-do="edit" data-id="${esc(f.id)}"><strong>${esc(f.title)}${f.tonight ? ' ★' : ''}</strong><span class="sub">${esc([f.year, langs(f), f.files.length ? f.files.length + (f.files.length === 1 ? ' file' : ' files') : 'No file'].filter(Boolean).join(' · '))}</span>${f.state === 'check' ? `<span class="names">${esc(f.files.map((x) => x.name).join(', '))}</span>` : ''}</button><div class="tiny">${f.state === 'shown' ? `<button class="glass" data-do="hide" data-id="${esc(f.id)}">Hide</button>${f.series || f.onlyAdmins ? `<button class="glass" data-do="public" data-id="${esc(f.id)}">${f.onlyAdmins ? 'Show to everyone' : 'Only admins'}</button>` : ''}` : f.state === 'check' ? '' : `<button class="main" data-do="show" data-id="${esc(f.id)}">Show</button>`}${pic(f.poster, 'w92') || f.state === 'check' ? '' : `<button class="glass" data-do="rowPoster" data-id="${esc(f.id)}">Add poster</button>`}<button class="glass" data-do="edit" data-id="${esc(f.id)}">${f.state === 'check' ? 'Choose the film' : 'Edit'}</button></div></div></div>`).join('') + (l.total > l.films.length ? `<p class="names">Showing ${l.films.length} of ${l.total}. Search to find others.</p>` : '') : `<p class="empty">${S.aq ? 'No film found.' : help[S.state]}</p>`);
   },
 };
 // The languages this film's files are in, the original first. '' is a file whose language is not known.
@@ -164,6 +164,8 @@ const audios = (f) => { const all = new Set(chosenFiles(f).flatMap((x) => (x.lan
 const inAudio = (f) => chosenFiles(f).filter((x) => (S.audio ? x.langs.includes(S.audio) : !x.langs.length));
 // First the language chosen last time, then the app's language, then the original.
 function pickAudio() { const all = audios(S.film); S.audio = [store.get('audio'), S.lang !== 'en' && S.lang].find((l) => l && all.includes(l)) ?? all[0] ?? ''; pickFile(); }
+// Only admins see this. Everyone else never gets a film that is for admins only.
+const publicButton = (f) => (!S.admin || !(f.series || f.onlyAdmins) ? '' : `<button class="glass" data-do="public" data-id="${esc(f.id)}">${f.onlyAdmins ? 'Show to everyone' : 'Show only to admins'}</button><p class="names">${f.onlyAdmins ? 'Only admins see this now. Show it to everyone only if you are allowed to share it.' : 'Everyone can see this.'}</p>`);
 function episodes(f) {
   if (!f.series || !f.files.length) return '';
   const all = [...new Set(f.files.map((x) => x.s))], now = +S.episode.split('.')[0], list = new Map(f.files.filter((x) => x.s === now).map((x) => [episodeOf(x), x]));
@@ -181,7 +183,7 @@ function filmPage() {
   const where = [f.cinema && `${esc(t().cinema)}: ${esc(dated(f.cinema).day + ' ' + dated(f.cinema).month + ' ' + f.cinema.slice(0, 4))}`, f.ott && `OTT: ${esc(dated(f.ott).day + ' ' + dated(f.ott).month + ' ' + f.ott.slice(0, 4))}`].filter(Boolean);
   return `<div class="film">${S.drop ? '<div class="away" data-do="drop"></div>' : ''}<button class="round corner" style="left:14px" data-do="back" aria-label="${esc(t().back)}">${icon('back')}</button><button class="round corner${S.saved.has(f.id) ? ' on' : ''}" style="right:14px" data-do="save" data-id="${esc(f.id)}" aria-pressed="${S.saved.has(f.id)}" aria-label="${esc(t().save)}">${icon('mine', 20)}</button>
     <div class="cover">${big(f)}<div class="shade"></div><div class="herotext">${name(f)}<div class="small">${meta(audio ? { ...f, langs: [] } : f)}</div></div></div>
-    <div class="body"><div class="acts">${episodes(f)}${audio}${get}${f.trailer ? `<button class="${file ? 'glass' : 'main'}" data-do="trailer">${icon('play', 18)}${esc(t().watchTr)}</button>` : ''}</div>
+    <div class="body"><div class="acts">${publicButton(f)}${episodes(f)}${audio}${get}${f.trailer ? `<button class="${file ? 'glass' : 'main'}" data-do="trailer">${icon('play', 18)}${esc(t().watchTr)}</button>` : ''}</div>
     ${f.story ? `<p style="font-size:18px;line-height:1.55">${esc(f.story)}</p>` : ''}
     ${f.scenes?.length ? `<div class="scenes"><h2 style="padding:0 20px 14px">${esc(t().scenes)}</h2><div class="row">${f.scenes.map((s) => pic(s, 'w780')).filter(Boolean).map((s) => `<img src="${s}" alt="" loading="lazy">`).join('')}</div></div>` : ''}
     ${where.length ? `<div><h2>${esc(t().where)}</h2>${where.map((w) => `<p class="muted">${w}</p>`).join('')}</div>` : ''}
@@ -350,6 +352,11 @@ const DO = {
   state(id) { S.state = id; S.list = null; draw(); return adminLook(); },
   async auto() { const on = !S.list?.auto; await api('admin/auto', { on }); toast(on ? 'New films will show automatically.' : 'New films will wait for you.'); return adminLook(); },
   async show(id) { await api('admin/state', { id, state: 'shown' }); toast('Shown in the app.'); return adminLook(); },
+  async public(id) {
+    const f = S.film?.id === id ? S.film : S.list.films.find((x) => x.id === id), on = !!f.onlyAdmins;
+    await api('admin/public', { id, on }); f.onlyAdmins = !on; toast(on ? 'Everyone can see it now.' : 'Only admins see it now.');
+    if (S.film) drawFilm(); if (S.tab === 'admin') return adminLook();
+  },
   async hide(id) { await api('admin/state', { id, state: 'hidden' }); toast('Hidden from the app.'); return adminLook(); },
   edit(id) {
     const f = S.list?.films.find((x) => x.id === id);

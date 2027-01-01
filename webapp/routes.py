@@ -96,17 +96,17 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
 
     @ask('home')
     async def home(user, data, boss):
-        return {**films.home(), 'top': await films.most_saved(), 'contact': contact, 'admin': boss, 'saved': await films.saved(user['id']),
+        return {**films.home(boss), 'top': await films.most_saved(), 'contact': contact, 'admin': boss, 'saved': await films.saved(user['id']),
                 'alerts': await alerts.chosen(films.users, user['id']), **({'todo': films.to_do()} if boss else {})}
 
     @ask('search')
     async def search(user, data, boss):
         genre = data.get('genre')
-        return films.search(str(data.get('q') or '')[:80], genre if isinstance(genre, int) else 0, str(data.get('lang') or ''))
+        return films.search(str(data.get('q') or '')[:80], genre if isinstance(genre, int) else 0, str(data.get('lang') or ''), boss)
 
     @ask('film')
     async def film(user, data, boss):
-        found = films.visible(data.get('id'))
+        found = films.visible(data.get('id'), boss)
         if not found:
             raise Problem('This film is not in the app any more.')
         return films.page(found, str(data.get('lang') or 'en'))
@@ -117,19 +117,19 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
 
     @ask('mine')
     async def mine(user, data, boss):
-        found = [films.visible(i) for i in reversed(await films.saved(user['id']))]
+        found = [films.visible(i, boss) for i in reversed(await films.saved(user['id']))]
         return {'films': [films.card(f) for f in found if f]}
 
     @ask('save')
     async def save(user, data, boss):
-        if data.get('on') and not films.visible(data.get('id')):
+        if data.get('on') and not films.visible(data.get('id'), boss):
             raise Problem('This film is not in the app any more.')
         await films.save(user['id'], str(data.get('id'))[:40], bool(data.get('on')))
         return {'ok': True}
 
     @ask('get')
     async def get(user, data, boss):
-        found = films.visible(data.get('id'))
+        found = films.visible(data.get('id'), boss)
         file = next((f for f in found['files'] if short(f['id']) == data.get('file')), None) if found and found['getfile'] else None
         if not file:
             raise Problem('This file is not in the app any more.')
@@ -192,6 +192,10 @@ def add_app(web_app, films, *, bot_token, bot_name, admins, everyone, banned, se
     @ask('admin/state', admin=True)
     async def admin_state(user, data, boss):
         return await films.set_state(data.get('id'), data.get('state'))
+
+    @ask('admin/public', admin=True)
+    async def admin_public(user, data, boss):
+        return await films.set_public(data.get('id'), data.get('on') is True)
 
     @ask('admin/poster', admin=True)
     async def admin_poster(user, data, boss):

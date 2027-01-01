@@ -103,6 +103,20 @@ def test_series():
                 await w.add(f's{i}', name)
             await w.films.sync()
             await w.films.look_up()                # film 1 and series 1 are two different things on TMDB
+            # Other people can't see, open, save or get it until an admin shows it to everyone.
+            secret = (await w.ask('home', user=1))['series'][0]['id']
+            file = (await w.ask('film', {'id': secret}, user=1))['files'][0]['id']
+            async def closed():
+                home = await w.ask('home')
+                assert not home['series'] and 'Night' not in str(home) and 'Night' not in str(await w.ask('search', {'q': 'night road'}))
+                assert not (await w.ask('search'))['series'] and 'Night' not in str(await w.ask('trailers'))
+                for path, more in (('film', {}), ('get', {'file': file}), ('save', {'on': True})):
+                    await w.ask(path, {'id': secret, **more}, status=400)
+                assert not w.sent and not any(f['series'] for f in w.films.shown())
+            await closed()
+            await w.ask('admin/public', {'id': secret, 'on': True}, status=403)
+            await closed()
+            await w.ask('admin/public', {'id': secret, 'on': True}, user=1)
             home = await w.ask('home')
             card, = home['series']
             assert (card['title'], card['series'], card['poster']) == ('Night Road', 2, '/p.jpg')
@@ -115,6 +129,8 @@ def test_series():
             await w.add('s9', 'Night Road S03E01 720p mkv')
             await w.films.sync()
             assert (await w.ask('home'))['series'][0]['series'] == 3
+            await w.ask('admin/public', {'id': secret, 'on': False}, user=1)
+            assert not (await w.ask('home'))['series']
             await w.films.edit({'id': card['id'], 'title': 'Night Roads', 'show': True, 'getfile': True})
             await w.add('s10', 'Night Roads S03E02 720p mkv')
             await w.films.sync()
@@ -128,12 +144,12 @@ def test_mixed_names_come_apart():
     async def work():
         async with World(auto=True) as w:
             wrong = '@Some Films Night Road 2024 1080p Tamil mkv', '@Some_Films_Night_Road_2024_1080p___Tamil_mkv'
-            names = {'a': ('[S01 E01] We Are Here [720p] mkv', ''), 'b': ('Rain Road 2026 720p mkv', ''), 'c': wrong, 'd': ('Dark Hill S01E01 720p mkv', ''),
+            names = {'a': ('[S01 E01] We Are Here [720p] mkv', ''), 'b': ('Rain Road 2026 720p mkv', ''), 'p': ('Public Road 2026 720p mkv', ''), 'q': ('Public Road 2026 480p mkv', ''), 'c': wrong, 'd': ('Dark Hill S01E01 720p mkv', ''),
                      'e': ('Dark Hill S01E02 720p mkv', ''), 'h': ('Hidden S01E01 720p mkv', ''), 'k': ('Secret Hill 2020 720p mkv', '')}
             for i, (name, caption) in names.items():
                 await w.db.andi.insert_one({'_id': i, 'file_name': name, 'caption': caption, 'file_size': 1, 'mime_type': 'video/mp4', 'file_type': 'document'})
             file = lambda i: {'id': i, 'q': '720p', 'langs': [], 'size': 1, 'name': names[i][0]}
-            old = [dict(title='mkv', keys=['mkv:'], files=[file('a'), file('b'), file('c')], state='shown'), dict(title='Dark Hill', keys=['file:1'], files=[file('d')], state='check'),
+            old = [dict(title='mkv', keys=['mkv:'], files=[file('a'), file('b'), file('c'), file('p')], state='shown'), dict(title='Public Road', year=2026, keys=['publicroad:2026'], files=[file('q')], state='shown'), dict(title='Dark Hill', keys=['file:1'], files=[file('d')], state='check'),
                    dict(title='Dark Hill', keys=['file:2'], files=[file('e')], state='check'), dict(title='x', keys=['x:'], files=[file('h'), file('k')], state='hidden')]
             for o in old:
                 await w.db.app_films.insert_one(Films.blank(**o))
@@ -146,11 +162,14 @@ def test_mixed_names_come_apart():
                     w.films.auto, w.films.counts = True, None
                 await w.films.sync()
                 got = sorted((f['title'], f['state'], sorted(x['id'] for x in f['files'])) for f in w.films.films.values())
-                assert got == [('Dark Hill', 'shown', ['d', 'e']), (parse(*wrong)['title'], 'check', ['c']), ('Rain Road', 'shown', ['b']),
+                assert got == [('Dark Hill', 'shown', ['d', 'e']), (parse(*wrong)['title'], 'check', ['c']), ('Public Road', 'shown', ['p']), ('Public Road', 'shown', ['q']), ('Rain Road', 'shown', ['b']),
                                ('We Are Here', 'shown', ['a']), ('x', 'hidden', ['h', 'k'])], got
-                assert await w.db.app_films.count_documents({}) == 5
-            assert all(f['told'] for f in w.films.shown())     # nobody gets a message about files that were here before
-            kept = (await w.ask('mine'))['films']
+                assert await w.db.app_films.count_documents({}) == 7
+            assert [[x['id'] for x in f['files']] for f in w.films.shown()] == [['q']]     # other people see only what was right before
+            assert all(f['told'] for f in w.films.shown(True) if f['only_admins'])         # nobody gets a message about files that were here before
+            assert not (await w.ask('mine'))['films']
+            await w.films.save(1, next(f['_id'] for f in w.films.films.values() if f['title'] == 'We Are Here'), True)
+            kept = (await w.ask('mine', user=1))['films']
             assert len(kept) == 1
     run(work)
 

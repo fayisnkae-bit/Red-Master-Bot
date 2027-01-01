@@ -144,6 +144,9 @@ class Films:
                 if file_id in known or not is_video(name, row.get('mime_type'), row.get('file_type')):
                     continue
                 key, got, entry = read_file(file_id, name, row.get('file_size') or 0, row.get('caption'))
+                there = by_key.get(key)
+                if file_id in moved and there and not there.get('only_admins') and there['state'] != HIDDEN:
+                    key = '#admins:' + key  # Files that come out of a wrong entry don't go public by themselves.
                 new.setdefault(key, []).append((got, entry))
             await self._add_files(by_key, new, moved)
             await self._forget(by_key, gone)
@@ -164,7 +167,9 @@ class Films:
             got = found[0][0]
             years = [g['year'] for g, _ in found if g['year']]
             film = self.blank(title=got['title'] or entries[0]['name'], year=min(years, default=None), keys=[key], files=entries,
-                              series=got['series'] and got['named'], told=all(e['id'] in moved for e in entries),
+                              series=got['series'] and got['named'],
+                              # New series, and files from wrong entries, wait until an admin shows them to everyone.
+                              only_admins=got['series'] or any(e['id'] in moved for e in entries), told=all(e['id'] in moved for e in entries),
                               state=(SHOWN if self.auto else WAITING) if got['named'] else CHECK)
             by_key[key] = film
             made.append(film)
@@ -219,7 +224,7 @@ class Films:
     @staticmethod
     def blank(**fields):
         return {'_id': secrets.token_hex(6), 'title': '', 'year': None, 'keys': [], 'files': [], 'state': WAITING,
-                'getfile': True, 'tonight': False, 'manual': False, 'series': False, 'looked': False, 'info': {}, 'lang': '',
+                'getfile': True, 'tonight': False, 'manual': False, 'series': False, 'only_admins': False, 'looked': False, 'info': {}, 'lang': '',
                 'trailer': '', 'cinema': '', 'ott': '', 'poster': '', 'told': False, 'added': time.time(), **fields}
 
     async def _put(self, film, **fields):
@@ -274,7 +279,8 @@ class Films:
             async with self.lock:
                 if film['_id'] not in self.films or film['looked']:
                     continue
-                twin = next((f for f in self.films.values() if info and f is not film and f['info'].get('tmdb') == info['tmdb'] and is_series(f) == is_series(film)), None)
+                twin = next((f for f in self.films.values() if info and f is not film and f['info'].get('tmdb') == info['tmdb'] and is_series(f) == is_series(film)
+                             and bool(f.get('only_admins')) == bool(film.get('only_admins'))), None)
                 if twin:
                     # The same film under two spellings.
                     await self._put(twin, keys=list(dict.fromkeys(twin['keys'] + film['keys'])), files=twin['files'] + film['files'],
@@ -317,6 +323,7 @@ class Films:
                 'poster': f"/app/img/{film['poster']}.jpg" if film.get('poster') else info.get('poster', ''), 'backdrop': info.get('backdrop', ''), 'rating': info.get('rating', 0),
                 'genres': info.get('genres', []), 'runtime': info.get('runtime', 0), 'cinema': cinema, 'ott': ott,
                 'trailer': film['trailer'] or info.get('trailer', ''), 'ready': bool(film['files'] and film['getfile']),
+                **({'onlyAdmins': True} if film.get('only_admins') else {}),
                 **({'series': len({f.get('s') for f in film['files']})} if is_series(film) else {})}
 
     def page(self, film, lang):
@@ -328,16 +335,18 @@ class Films:
                 'files': [{'id': short(f['id']), 'q': f['q'], 'langs': f['langs'] or [x for x in [self.original(film)] if x], 'size': f['size'],
                            **({'s': f.get('s') or 1, 'e': f.get('e'), 'to': f.get('to')} if is_series(film) else {})} for f in files]}
 
-    def shown(self):
-        return sorted((f for f in self.films.values() if self.is_shown(f)), key=lambda f: -f['added'])
+    def shown(self, boss=False):
+        return sorted((f for f in self.films.values() if self.is_shown(f, boss)), key=lambda f: -f['added'])
 
     @staticmethod
-    def is_shown(film):
+    def is_shown(film, boss=False):
+        if film.get('only_admins') and not boss:
+            return False
         # A film whose files were all removed from the bot leaves the app, unless an admin added it by hand.
         return film['state'] == SHOWN and bool(film['files'] or film['manual'])
 
-    def home(self):
-        films, now = self.shown(), today()
+    def home(self, boss=False):
+        films, now = self.shown(boss), today()
         ready = [f for f in films if f['files']]
         hero = next((f for f in films if f['tonight']), None) or next((f for f in ready if f['info'].get('backdrop')), None) \
             or (ready or films or [None])[0]
@@ -352,8 +361,8 @@ class Films:
                 'more': [self.card(f) for f in rest],
                 'langs': [x for x in ALL_LANGS if any(x in self.langs(f) for f in films)]}
 
-    def search(self, query='', genre=0, lang=''):
-        films = self.shown()
+    def search(self, query='', genre=0, lang='', boss=False):
+        films = self.shown(boss)
         genres = sorted({g for f in films for g in f['info'].get('genres', [])})
         langs = [x for x in ALL_LANGS if any(x in self.langs(f) for f in films)]
         q = norm(query)
@@ -374,9 +383,9 @@ class Films:
         cards = [self.card(f) for f in self.shown()]
         return [c for c in cards if c['trailer']][:60]
 
-    def visible(self, film_id):
+    def visible(self, film_id, boss=False):
         film = self.films.get(film_id) if isinstance(film_id, str) else None
-        return film if film and self.is_shown(film) else None
+        return film if film and self.is_shown(film, boss) else None
 
     async def saved(self, user_id):
         return (await self.users.find_one({'_id': user_id}) or {}).get('saved', [])
@@ -432,6 +441,12 @@ class Films:
             if state not in (SHOWN, HIDDEN):
                 raise Problem('Choose Show or Hide.')
             await self._put(film, state=state, **({'tonight': False} if state == HIDDEN else {}))
+        return self.admin_row(film)
+
+    async def set_public(self, film_id, on):
+        async with self.lock:
+            film = self._need(film_id)
+            await self._put(film, only_admins=not on)
         return self.admin_row(film)
 
     def _need(self, film_id):
